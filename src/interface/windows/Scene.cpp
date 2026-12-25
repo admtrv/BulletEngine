@@ -41,7 +41,10 @@ static void resizeView(std::unique_ptr<BulletRender::render::FrameBuffer>& view,
 
 void Editor::renderViews(BulletRender::scene::Scene& scene)
 {
-    resizeView(m_sceneView, m_sceneSize);
+    // game keeps plain pixels, canvas same as in exported one
+    const ImVec2 density = ImGui::GetIO().DisplayFramebufferScale;
+
+    resizeView(m_sceneView, m_sceneSize * glm::vec2(density.x, density.y));
     resizeView(m_gameView, m_gameSize);
 
     // set by render system, restored below

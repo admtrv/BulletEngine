@@ -21,7 +21,7 @@ namespace br = BulletRender;
 
 int main(int argc, char** argv)
 {
-    const std::string root = argc > 1 ? argv[1] : files::getExecutableFolder();
+    const std::string root = argc > 1 ? argv[1] : files::getGameFolder();
 
     project::Project& project = project::Project::instance();
 
@@ -35,6 +35,8 @@ int main(int argc, char** argv)
     const project::Settings& settings = project.getSettings();
 
     br::app::WindowConfig windowCfg{settings.resolution.width, settings.resolution.height, settings.name, true, true, true, settings.fullscreen};
+    windowCfg.highDpi = false;     // pixels as in settings
+
     if (!br::app::Window::init(windowCfg))
     {
         return -1;

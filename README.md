@@ -85,8 +85,12 @@ Bundled in `external/`:
 
 ## Platforms
 
-- **Engine** runs on Linux x86_64
-- **Games** build for Linux x86_64
+| | Linux x86_64 | macOS arm64 |
+|---|---|---|
+| **Engine** | yes | yes |
+| **Games** | executable and package | `.app` |
+| **Templates** | `Linux-x86_64` | `macOS-arm64` |
+| **OpenGL** | 4.6 | 4.1 |
 
 ## Structure
 

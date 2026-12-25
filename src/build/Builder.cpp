@@ -4,15 +4,18 @@
 
 #include "Builder.h"
 
+#include "build/Bundle.h"
 #include "files/FileSystem.h"
 #include "files/Package.h"
 
+#include <algorithm>
 #include <chrono>
 #include <exception>
 #include <filesystem>
 #include <format>
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
 
 namespace BulletEngine {
 namespace build {
@@ -21,6 +24,13 @@ namespace fs = std::filesystem;
 
 constexpr const char* TEMPLATE_FOLDER = "templates";
 constexpr const char* TEMPLATE_RUNTIME = "BulletEngineRuntime";
+
+static const Target& hostTarget()
+{
+    const auto found = std::ranges::find(TARGETS, std::string_view(HOST_PLATFORM), &Target::id);
+
+    return found != std::end(TARGETS) ? *found : TARGETS[0];
+}
 
 const Target& findTarget(const std::string& name)
 {
@@ -32,7 +42,7 @@ const Target& findTarget(const std::string& name)
         }
     }
 
-    return TARGETS[0];
+    return hostTarget();
 }
 
 static void copyTemplate(const fs::path& source, const fs::path& output, const std::string& name)
@@ -43,11 +53,16 @@ static void copyTemplate(const fs::path& source, const fs::path& output, const s
     }
 
     fs::create_directories(output);
-    fs::copy_file(source / TEMPLATE_RUNTIME, output / name, fs::copy_options::overwrite_existing);
+
+    // no overwrite, macos kills signed binary changed in place
+    fs::remove(output / name);
+    fs::copy_file(source / TEMPLATE_RUNTIME, output / name);
 }
 
 static void pack(const project::Project& project, const fs::path& output)
 {
+    fs::create_directories(output);
+
     files::Package::Content content;
 
     for (const std::string& key : project.getKeys(""))
@@ -69,15 +84,38 @@ bool exportGame(const project::Project& project, const Target& target)
     const fs::path source = fs::path(files::getExecutableFolder()) / TEMPLATE_FOLDER / target.id / configuration;
     const fs::path output = fs::path(project.getRoot()) / project::BUILD_FOLDER / target.id / configuration;
 
+    std::string name = settings.name;
+    std::ranges::replace(name, '/', '-');
+
+    const Bundle bundle(output, name);
+    const int steps = target.bundle ? 3 : 2;
+
     std::cout << std::format("{} · {} · {}\n\n", settings.name, target.name, configuration);
 
     try
     {
-        std::cout << "[1/2] Runtime     ";
-        copyTemplate(source, output, settings.name);
+        std::cout << std::format("[1/{}] Runtime     ", steps);
 
-        std::cout << "OK\n[2/2] Package     ";
-        pack(project, output);
+        copyTemplate(source, target.bundle ? bundle.getBinaries() : output, name);
+
+        std::cout << std::format("OK\n[2/{}] Package     ", steps);
+        pack(project, target.bundle ? bundle.getResources() : output);
+
+        if (target.bundle)
+        {
+            std::cout << std::format("OK\n[3/{}] Bundle      ", steps);
+            bundle.writeInfo();
+
+            // codesign is macos only
+            if (hostTarget().bundle)
+            {
+                bundle.sign();
+            }
+            else
+            {
+                std::cout << "not signed, ";
+            }
+        }
 
         std::cout << "OK\n";
     }

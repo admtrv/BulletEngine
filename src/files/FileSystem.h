@@ -15,6 +15,7 @@ namespace BulletEngine {
 namespace files {
 
 std::string getExecutableFolder();
+std::string getGameFolder();     // resources if macos bundle
 
 // project files by key
 class FileSystem {

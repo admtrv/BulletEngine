@@ -14,13 +14,15 @@ namespace build {
 struct Target {
     const char* name;
     const char* id;     // template and output folder
+    bool bundle;
 };
 
 inline constexpr Target TARGETS[] = {
-    {"Linux x86_64", "Linux-x86_64"}
+    {"Linux x86_64", "Linux-x86_64", false},
+    {"macOS arm64", "macOS-arm64", true}
 };
 
-const Target& findTarget(const std::string& name);     // first if unknown
+const Target& findTarget(const std::string& name);     // host if unknown
 
 // template + package -> game
 bool exportGame(const project::Project& project, const Target& target);

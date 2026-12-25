@@ -13,6 +13,13 @@ endif()
 set(CMAKE_C_COMPILER "${GCC_16}" CACHE FILEPATH "" FORCE)
 set(CMAKE_CXX_COMPILER "${GXX_16}" CACHE FILEPATH "" FORCE)
 
+# as homebrew gcc runtime
+if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    execute_process(COMMAND sw_vers -productVersion OUTPUT_VARIABLE MACOS_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE)
+    string(REGEX MATCH "^[0-9]+" MACOS_MAJOR "${MACOS_VERSION}")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "${MACOS_MAJOR}.0" CACHE STRING "")
+endif()
+
 project(BulletEngine)
 
 if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
@@ -47,7 +54,12 @@ list(REMOVE_ITEM LUA_SOURCES
 
 add_library(lua STATIC ${LUA_SOURCES})
 target_include_directories(lua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/external/lua)
-target_compile_definitions(lua PUBLIC LUA_USE_LINUX)
+
+if(APPLE)
+    target_compile_definitions(lua PUBLIC LUA_USE_MACOSX)
+else()
+    target_compile_definitions(lua PUBLIC LUA_USE_LINUX)
+endif()
 
 # core
 file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
@@ -69,12 +81,22 @@ set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 target_compile_features(${LIB_NAME} PUBLIC cxx_std_26)
 target_compile_options(${LIB_NAME} PUBLIC -freflection)
 
-# no gcc 16 runtime on user machine
-target_link_options(${LIB_NAME} PUBLIC -static-libstdc++ -static-libgcc)
+# no gcc 16 runtime on user machine, sanitizer brings shared one
+if(NOT SANITIZE)
+    target_link_options(${LIB_NAME} PUBLIC -static-libstdc++ -static-libgcc)
+endif()
 
 # editor
 add_executable(${PROJECT_NAME} ${CMAKE_SOURCE_DIR}/main.cpp ${EDITOR_SOURCES})
 target_link_libraries(${PROJECT_NAME} PRIVATE ${LIB_NAME} BulletRenderInterfaceLib)
+
+set(PLATFORM ${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR})
+
+if(APPLE)
+    set(PLATFORM macOS-${CMAKE_SYSTEM_PROCESSOR})
+endif()
+
+target_compile_definitions(${PROJECT_NAME} PRIVATE HOST_PLATFORM="${PLATFORM}")
 
 # game executable
 set(RUNTIME_NAME ${PROJECT_NAME}Runtime)
@@ -86,6 +108,10 @@ install(TARGETS ${RUNTIME_NAME} RUNTIME DESTINATION . COMPONENT Template)
 # templates, one per configuration
 include(ExternalProject)
 add_custom_target(${PROJECT_NAME}Templates)
+
+if(APPLE)
+    set(TEMPLATE_ARGS -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET})
+endif()
 
 foreach(CONFIGURATION Release Debug)
     set(TEMPLATE_NAME ${PROJECT_NAME}Template${CONFIGURATION})
@@ -99,7 +125,8 @@ foreach(CONFIGURATION Release Debug)
         CMAKE_ARGS
             -DCMAKE_BUILD_TYPE=${CONFIGURATION}
             -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
-            -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/templates/${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}/${CONFIGURATION}
+            ${TEMPLATE_ARGS}
+            -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/templates/${PLATFORM}/${CONFIGURATION}
         BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target ${RUNTIME_NAME}
         INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR> --component Template
         USES_TERMINAL_BUILD ON
