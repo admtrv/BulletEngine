@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:     # build only, no release
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+
+    strategy:
+      matrix:
+        # oldest runners, result needs same system or newer
+        include:
+          - platform: Linux-x86_64
+            runner: ubuntu-24.04
+          - platform: macOS-arm64
+            runner: macos-15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update
+          sudo apt-get install -y gcc-16 g++-16 ninja-build libglm-dev libgl-dev xorg-dev
+
+      - name: Dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install gcc glm
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          cmake --build build --target BulletEngineTemplates
+
+      # one root folder, archives unpack over each other
+      - name: Package
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          COPYFILE_DISABLE: 1
+        run: |
+          VERSION=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' src/Version.h)
+          mkdir -p dist stage/BulletEngine
+
+          cp build/BulletEngine LICENSE.md stage/BulletEngine
+          tar -czf "dist/BulletEngine-$VERSION-$PLATFORM.tar.gz" -C stage BulletEngine
+
+          for CONFIGURATION in Release Debug; do
+            FOLDER="BulletEngine/templates/$PLATFORM/$CONFIGURATION"
+            mkdir -p "stage/$FOLDER"
+            cp "build/templates/$PLATFORM/$CONFIGURATION/BulletEngineRuntime" "stage/$FOLDER"
+            tar -czf "dist/BulletEngine-$VERSION-Template-$PLATFORM-$CONFIGURATION.tar.gz" -C stage "$FOLDER"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: dist
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0     # tags for changelog
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/release-notes.sh "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --title "BulletEngine ${GITHUB_REF_NAME#v}" --notes-file notes.md
