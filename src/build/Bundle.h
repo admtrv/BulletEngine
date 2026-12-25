@@ -19,7 +19,7 @@ public:
     std::filesystem::path getResources() const { return m_root / "Contents" / "Resources"; }
 
     void writeInfo() const;
-    void sign() const;     // last, seals content
+    bool sign() const;     // last, seals content, false if not on macos
 
 private:
     std::string m_name;

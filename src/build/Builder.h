@@ -14,12 +14,14 @@ namespace build {
 struct Target {
     const char* name;
     const char* id;     // template and output folder
+    const char* extension;
     bool bundle;
 };
 
 inline constexpr Target TARGETS[] = {
-    {"Linux x86_64", "Linux-x86_64", false},
-    {"macOS arm64", "macOS-arm64", true}
+    {"Linux x86_64", "Linux-x86_64", "", false},
+    {"macOS arm64", "macOS-arm64", "", true},
+    {"Windows x86_64", "Windows-x86_64", ".exe", false}
 };
 
 const Target& findTarget(const std::string& name);     // host if unknown

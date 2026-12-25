@@ -8,7 +8,9 @@ list(REMOVE_ITEM LUA_SOURCES
 
 add_library(lua STATIC ${LUA_SOURCES})
 target_include_directories(lua PUBLIC lua)
-target_compile_definitions(lua PUBLIC $<IF:$<PLATFORM_ID:Darwin>,LUA_USE_MACOSX,LUA_USE_LINUX>)
+target_compile_definitions(lua PUBLIC
+    $<$<PLATFORM_ID:Darwin>:LUA_USE_MACOSX>
+    $<$<PLATFORM_ID:Linux>:LUA_USE_LINUX>)
 
 # sol2
 add_library(sol2 INTERFACE)

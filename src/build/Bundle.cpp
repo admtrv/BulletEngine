@@ -4,22 +4,22 @@
 
 #include "Bundle.h"
 
-#include <spawn.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
 #include <format>
 #include <fstream>
 #include <stdexcept>
 
+#ifdef __APPLE__
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
 extern char** environ;
+#endif
 
 namespace BulletEngine {
 namespace build {
 
 namespace fs = std::filesystem;
-
-constexpr const char* CODESIGN = "/usr/bin/codesign";
 
 constexpr const char* INFO = R"(<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -93,8 +93,11 @@ void Bundle::writeInfo() const
     }
 }
 
-void Bundle::sign() const
+#ifdef __APPLE__
+bool Bundle::sign() const
 {
+    constexpr const char* CODESIGN = "/usr/bin/codesign";
+
     int channel[2];
 
     if (pipe(channel) != 0)
@@ -134,7 +137,12 @@ void Bundle::sign() const
     {
         throw std::runtime_error("codesign failed: " + output);
     }
+
+    return true;
 }
+#else
+bool Bundle::sign() const { return false; }
+#endif
 
 } // namespace build
 } // namespace BulletEngine

@@ -270,7 +270,7 @@ bool write(const Node& root, const std::string& path)
     std::error_code error;
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(), error);
 
-    std::ofstream file(path);
+    std::ofstream file(path, std::ios::binary);     // same line ends everywhere
 
     if (!file)
     {

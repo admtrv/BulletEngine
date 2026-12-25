@@ -222,7 +222,7 @@ bool Project::move(const std::string& key, const std::string& folder)
     // folder cannot move into itself
     std::error_code error;
 
-    if (fs::is_directory(from, error) && to.string().starts_with(from.string() + "/"))
+    if (fs::is_directory(from, error) && to.generic_string().starts_with(from.generic_string() + "/"))
     {
         std::cerr << "move failed: " << key << " into itself\n";
         return false;

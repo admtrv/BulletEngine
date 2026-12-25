@@ -4,8 +4,8 @@ cmake_minimum_required(VERSION 3.22)
 
 # c++26 reflection, gcc 16 only
 # hint, ide may lack homebrew in path
-find_program(GCC_16 gcc-16 HINTS /opt/homebrew/bin)
-find_program(GXX_16 g++-16 HINTS /opt/homebrew/bin)
+find_program(GCC_16 NAMES gcc-16 gcc HINTS /opt/homebrew/bin)
+find_program(GXX_16 NAMES g++-16 g++ HINTS /opt/homebrew/bin)
 
 if(NOT GCC_16 OR NOT GXX_16)
     message(FATAL_ERROR "BulletEngine needs gcc 16 for c++26 reflection, install gcc-16 and g++-16")
@@ -23,8 +23,8 @@ endif()
 
 project(BulletEngine)
 
-if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
-    message(FATAL_ERROR "BulletEngine needs gcc 16 or newer, found ${CMAKE_CXX_COMPILER_VERSION}")
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
+    message(FATAL_ERROR "BulletEngine needs gcc 16 or newer, found ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
 endif()
 
 # no optimization otherwise
@@ -62,12 +62,19 @@ target_compile_options(${LIB_NAME} PUBLIC -freflection)
 
 # no gcc 16 runtime on user machine, sanitizer brings shared one
 if(NOT SANITIZE)
-    target_link_options(${LIB_NAME} PUBLIC -static-libstdc++ -static-libgcc)
+    target_link_options(${LIB_NAME} PUBLIC "$<IF:$<PLATFORM_ID:Windows>,-static,-static-libstdc++;-static-libgcc>")
+endif()
+
+# c++26 exceptions are inline, mingw libstdc++ has second copy, optimized build drops it
+if(MINGW)
+    target_link_options(${LIB_NAME} PUBLIC $<$<CONFIG:Debug>:-Wl,--allow-multiple-definition>)
 endif()
 
 # templates and exported games
 if(APPLE)
     set(PLATFORM macOS-${CMAKE_SYSTEM_PROCESSOR})
+elseif(WIN32)
+    set(PLATFORM Windows-x86_64)
 else()
     set(PLATFORM ${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR})
 endif()
@@ -81,5 +88,13 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE HOST_PLATFORM="${PLATFORM}")
 set(RUNTIME_NAME ${PROJECT_NAME}Runtime)
 add_executable(${RUNTIME_NAME} main_runtime.cpp)
 target_link_libraries(${RUNTIME_NAME} PRIVATE ${LIB_NAME})
+
+if(WIN32)
+    target_sources(${PROJECT_NAME} PRIVATE resources/Windows.rc)
+    target_sources(${RUNTIME_NAME} PRIVATE resources/Windows.rc)
+
+    # console in debug only
+    set_target_properties(${PROJECT_NAME} ${RUNTIME_NAME} PROPERTIES WIN32_EXECUTABLE "$<NOT:$<CONFIG:Debug>>")
+endif()
 
 add_templates(${PROJECT_NAME}Templates ${RUNTIME_NAME} ${PLATFORM})

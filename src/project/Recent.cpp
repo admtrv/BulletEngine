@@ -4,8 +4,9 @@
 
 #include "Recent.h"
 
+#include "utils/File.h"
+
 #include <algorithm>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <vector>
@@ -19,10 +20,7 @@ constexpr size_t MAX_PATHS = 10;
 
 static fs::path listPath()
 {
-    const char* home = std::getenv("HOME");
-    const fs::path root = home ? fs::path(home) / ".config" : fs::temp_directory_path();
-
-    return root / "BulletEngine" / "recent";
+    return fs::path(BulletRender::utils::getHomeFolder()) / ".config" / "BulletEngine" / "recent";
 }
 
 Recent& Recent::instance()
@@ -39,7 +37,7 @@ Recent::Recent()
     while (m_paths.size() < MAX_PATHS && std::getline(file, line))
     {
         // skip broken lines
-        if (!line.empty() && line.front() == '/')
+        if (fs::path(line).is_absolute())
         {
             m_paths.push_back(line);
         }

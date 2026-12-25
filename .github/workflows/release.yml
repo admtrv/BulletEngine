@@ -13,6 +13,10 @@ jobs:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
 
+    defaults:
+      run:
+        shell: ${{ matrix.shell || 'bash' }}
+
     strategy:
       matrix:
         # oldest runners, result needs same system or newer
@@ -21,6 +25,10 @@ jobs:
             runner: ubuntu-24.04
           - platform: macOS-arm64
             runner: macos-15
+          - platform: Windows-x86_64
+            runner: windows-2022
+            shell: msys2 {0}
+            extension: .exe
 
     steps:
       - uses: actions/checkout@v7
@@ -38,6 +46,15 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install gcc glm
 
+      - name: Dependencies (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: zip
+          pacboy: gcc:p cmake:p ninja:p glm:p
+
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -48,19 +65,28 @@ jobs:
       - name: Package
         env:
           PLATFORM: ${{ matrix.platform }}
+          EXTENSION: ${{ matrix.extension }}
           COPYFILE_DISABLE: 1
         run: |
           VERSION=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' src/Version.h)
           mkdir -p dist stage/BulletEngine
 
-          cp build/BulletEngine LICENSE.md stage/BulletEngine
-          tar -czf "dist/BulletEngine-$VERSION-$PLATFORM.tar.gz" -C stage BulletEngine
+          pack() {
+            if [ "$RUNNER_OS" = Windows ]; then
+              (cd stage && zip -qr "../dist/$1.zip" "$2")
+            else
+              tar -czf "dist/$1.tar.gz" -C stage "$2"
+            fi
+          }
+
+          cp "build/BulletEngine$EXTENSION" LICENSE.md stage/BulletEngine
+          pack "BulletEngine-$VERSION-$PLATFORM" BulletEngine
 
           for CONFIGURATION in Release Debug; do
             FOLDER="BulletEngine/templates/$PLATFORM/$CONFIGURATION"
             mkdir -p "stage/$FOLDER"
-            cp "build/templates/$PLATFORM/$CONFIGURATION/BulletEngineRuntime" "stage/$FOLDER"
-            tar -czf "dist/BulletEngine-$VERSION-Template-$PLATFORM-$CONFIGURATION.tar.gz" -C stage "$FOLDER"
+            cp "build/templates/$PLATFORM/$CONFIGURATION/BulletEngineRuntime$EXTENSION" "stage/$FOLDER"
+            pack "BulletEngine-$VERSION-Template-$PLATFORM-$CONFIGURATION" "$FOLDER"
           done
 
       - uses: actions/upload-artifact@v7
@@ -92,4 +118,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           .github/release-notes.sh "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --title "BulletEngine ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "BulletEngine ${GITHUB_REF_NAME#v}" --notes-file notes.md

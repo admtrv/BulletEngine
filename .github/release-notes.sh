@@ -19,16 +19,16 @@ cat <<TEXT
     <img src="https://raw.githubusercontent.com/admtrv/BulletEngine/$TAG/docs/images/BulletEngine.png" alt="BulletEngine Logo" width="350">
 </p>
 
-BulletEngine \`$VERSION\` is a small but complete C/C++ 3D/2D game engine with Lua scripting, ECS architecture and its own editor.
+BulletEngine \`$VERSION\` is a small but complete cross-platform 3D/2D game engine in C++ with Lua scripting, ECS architecture and its own editor.
 
 ## Downloads
 
-| | Linux x86_64 | macOS arm64 |
-|---|---|---|
-| **Editor** | [download]($FILES-Linux-x86_64.tar.gz) | [download]($FILES-macOS-arm64.tar.gz) |
-| **Template Release** | [download]($FILES-Template-Linux-x86_64-Release.tar.gz) | [download]($FILES-Template-macOS-arm64-Release.tar.gz) |
-| **Template Debug** | [download]($FILES-Template-Linux-x86_64-Debug.tar.gz) | [download]($FILES-Template-macOS-arm64-Debug.tar.gz) |
-| **Requires** | Ubuntu 24.04 or newer | macOS 15 or newer |
+| | Linux x86_64 | macOS arm64 | Windows x86_64 |
+|---|---|---|---|
+| **Editor** | [download]($FILES-Linux-x86_64.tar.gz) | [download]($FILES-macOS-arm64.tar.gz) | [download]($FILES-Windows-x86_64.zip) |
+| **Template Release** | [download]($FILES-Template-Linux-x86_64-Release.tar.gz) | [download]($FILES-Template-macOS-arm64-Release.tar.gz) | [download]($FILES-Template-Windows-x86_64-Release.zip) |
+| **Template Debug** | [download]($FILES-Template-Linux-x86_64-Debug.tar.gz) | [download]($FILES-Template-macOS-arm64-Debug.tar.gz) | [download]($FILES-Template-Windows-x86_64-Debug.zip) |
+| **Requires** | Ubuntu 24.04 or newer | macOS 15 or newer | Windows 10 or newer |
 
 ## Templates
 
@@ -41,7 +41,10 @@ BulletEngine/
     ├── Linux-x86_64/
     │   ├── Release/
     │   └── Debug/
-    └── macOS-arm64/
+    ├── macOS-arm64/
+    │   ├── Release/
+    │   └── Debug/
+    └── Windows-x86_64/
         ├── Release/
         └── Debug/
 \`\`\`
@@ -50,7 +53,7 @@ BulletEngine/
 2. Pick \`Build > Platform\` and \`Build > Configuration\`
 3. Press \`Build > Build\`
 
-Game appears in project folder, under \`Build/<platform>/<configuration>\`. Every platform builds from any editor, macOS app is signed only when built on macOS.
+Game appears in project folder, under \`Build/<platform>/<configuration>\`. Every platform builds from any editor, macOS app is signed only when built on macOS. Linux and macOS games built on Windows need \`chmod +x\` on game executable.
 TEXT
 
 # nothing to compare first release with

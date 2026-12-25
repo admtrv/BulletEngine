@@ -8,11 +8,11 @@
 #include "project/Recent.h"
 
 #include "interface/elements/Widgets.h"
+#include "utils/File.h"
 
 #include "imgui.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 
 namespace BulletEngine {
@@ -35,7 +35,7 @@ bool Launcher::open(const std::string& path)
         return false;
     }
 
-    project::Recent::instance().add(path);
+    project::Recent::instance().add(project::Project::instance().getRoot());
     return true;
 }
 
@@ -138,8 +138,7 @@ void Launcher::drawCreate()
 
     if (m_folderSlot.path[0] == '\0')
     {
-        const char* home = std::getenv("HOME");
-        std::snprintf(m_folderSlot.path, sizeof(m_folderSlot.path), "%s", home ? home : ".");
+        std::snprintf(m_folderSlot.path, sizeof(m_folderSlot.path), "%s", BulletRender::utils::getHomeFolder().c_str());
     }
 
     BulletRender::interface::inputTextField("Name", m_name, sizeof(m_name));

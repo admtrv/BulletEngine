@@ -24,6 +24,7 @@ namespace fs = std::filesystem;
 
 constexpr const char* TEMPLATE_FOLDER = "templates";
 constexpr const char* TEMPLATE_RUNTIME = "BulletEngineRuntime";
+constexpr std::string_view FORBIDDEN = "/\\:*?\"<>|";     // in windows file names
 
 static const Target& hostTarget()
 {
@@ -45,18 +46,18 @@ const Target& findTarget(const std::string& name)
     return hostTarget();
 }
 
-static void copyTemplate(const fs::path& source, const fs::path& output, const std::string& name)
+static void copyTemplate(const fs::path& source, const fs::path& output)
 {
-    if (!fs::exists(source / TEMPLATE_RUNTIME))
+    if (!fs::exists(source))
     {
-        throw std::runtime_error("no template at " + source.string() + ", build BulletEngineTemplates");
+        throw std::runtime_error("no template at " + source.parent_path().string() + ", build BulletEngineTemplates");
     }
 
-    fs::create_directories(output);
+    fs::create_directories(output.parent_path());
 
     // no overwrite, macos kills signed binary changed in place
-    fs::remove(output / name);
-    fs::copy_file(source / TEMPLATE_RUNTIME, output / name);
+    fs::remove(output);
+    fs::copy_file(source, output);
 }
 
 static void pack(const project::Project& project, const fs::path& output)
@@ -85,7 +86,7 @@ bool exportGame(const project::Project& project, const Target& target)
     const fs::path output = fs::path(project.getRoot()) / project::BUILD_FOLDER / target.id / configuration;
 
     std::string name = settings.name;
-    std::ranges::replace(name, '/', '-');
+    std::ranges::replace_if(name, [](char c) { return FORBIDDEN.contains(c); }, '-');
 
     const Bundle bundle(output, name);
     const int steps = target.bundle ? 3 : 2;
@@ -96,7 +97,8 @@ bool exportGame(const project::Project& project, const Target& target)
     {
         std::cout << std::format("[1/{}] Runtime     ", steps);
 
-        copyTemplate(source, target.bundle ? bundle.getBinaries() : output, name);
+        copyTemplate(source / (std::string(TEMPLATE_RUNTIME) + target.extension),
+                     (target.bundle ? bundle.getBinaries() : output) / (name + target.extension));
 
         std::cout << std::format("OK\n[2/{}] Package     ", steps);
         pack(project, target.bundle ? bundle.getResources() : output);
@@ -106,12 +108,7 @@ bool exportGame(const project::Project& project, const Target& target)
             std::cout << std::format("OK\n[3/{}] Bundle      ", steps);
             bundle.writeInfo();
 
-            // codesign is macos only
-            if (hostTarget().bundle)
-            {
-                bundle.sign();
-            }
-            else
+            if (!bundle.sign())
             {
                 std::cout << "not signed, ";
             }
@@ -129,7 +126,7 @@ bool exportGame(const project::Project& project, const Target& target)
 
     const std::chrono::duration<float> spent = std::chrono::steady_clock::now() - started;
 
-    std::cout << std::format("\nSuccess · {:.1f}s\nOutput: {}\n", spent.count(), output.string());
+    std::cout << std::format("\nSuccess · {:.1f}s\nOutput: {}\n", spent.count(), output.generic_string());
     return true;
 }
 

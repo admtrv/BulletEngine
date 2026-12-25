@@ -18,7 +18,7 @@
   
 </p>
 
-Small but complete C/C++ 3D/2D game engine with Lua scripting. It combines a graphics engine module and a physics engine module under an ECS-based architecture, with an editor and its own project and scene workflow. The engine follows one core principle: provide a small, solid foundation for common needs, and leave the game-specific architecture to the programmer.
+Small but complete cross-platform 3D/2D game engine in C++ with Lua scripting. It combines a graphics engine module and a physics engine module under an ECS-based architecture, with an editor and its own project and scene workflow. The engine follows one core principle: provide a small, solid foundation for common needs, and leave the game-specific architecture to the programmer.
 
 <p align="center">
     <img src="docs/images/Scene2.gif" alt="Demo Editor" width="650">
@@ -38,7 +38,7 @@ Small but complete C/C++ 3D/2D game engine with Lua scripting. It combines a gra
 - **Scenes** save as readable text, so they can be read and fixed by hand as well as by editor
 - **Prefabs** keep an entity with everything below it, place it back anywhere
 - **Assets** of any kind are handled the same way, read off main thread, and reload on the fly when file changes
-- **Build** turns project into standalone game, executable and one package with its assets
+- **Build** turns project into standalone game, for any platform from any editor
 
 ## Demos
 
@@ -74,7 +74,7 @@ Small but complete C/C++ 3D/2D game engine with Lua scripting. It combines a gra
 
 Requires C++26 and GCC 16 for static reflection support.
 
-Modules come as submodules, everything they need applies here too:
+Modules come as submodules, their dependencies apply here too:
 
 - [BulletRender](https://github.com/admtrv/BulletRender) for graphics
 - [BulletPhysics](https://github.com/admtrv/BulletPhysics) for physics
@@ -83,14 +83,23 @@ Bundled in `external/`:
 
 - **Lua** and **sol2** for scripting
 
+To build it yourself:
+
+```
+git clone --recursive https://github.com/admtrv/BulletEngine.git
+cmake -S . -B build
+cmake --build build -j
+```
+
 ## Platforms
 
-| | Linux x86_64 | macOS arm64 |
-|---|---|---|
-| **Engine** | yes | yes |
-| **Games** | executable and package | `.app` |
-| **Templates** | `Linux-x86_64` | `macOS-arm64` |
-| **OpenGL** | 4.6 | 4.1 |
+| | Linux x86_64 | macOS arm64 | Windows x86_64 |
+|---|---|---|---|
+| **Editor** | yes | yes | yes |
+| **Games** | yes (executable + package) | yes (`.app`) | yes (`.exe` + package) |
+| **Requires** | Ubuntu 24.04 or newer | macOS 15 or newer | Windows 10 or newer |
+
+Ready builds are in [Releases](https://github.com/admtrv/BulletEngine/releases).
 
 ## Structure
 
