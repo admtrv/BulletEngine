@@ -32,21 +32,19 @@ namespace interface {
 
 constexpr const char* ENTITY_DRAG_TYPE = "BE_ENTITY";
 constexpr int MAX_TREE_DEPTH = 64;
-constexpr float AMBIENT_INTENSITY = 0.3f;   // fill light, directional one does shaping
-constexpr float LIGHT_HEIGHT = 5.0f;        // sun stands off scene, gizmo has to clear it
-constexpr float FLAT_INTENSITY = 1.0f;      // flat world has no sun, ambient carries it alone
+constexpr float AMBIENT_INTENSITY = 0.3f;
+constexpr float LIGHT_HEIGHT = 5.0f;
+constexpr float FLAT_INTENSITY = 1.0f;     // no sun in flat world
 
-constexpr float BODY_HEIGHT = 0.5f;         // half its size, so it rests on ground
+constexpr float BODY_HEIGHT = 0.5f;     // half size, rests on ground
 
-// where fresh scene puts its camera, back enough to hold what fills it
 constexpr glm::vec3 CAMERA_SOLID{0.0f, 2.0f, 6.0f};
 constexpr glm::vec3 CAMERA_FLAT{0.0f, 0.0f, 10.0f};
 
-// flat world keeps depth for ordering alone, so nothing drifts along it
+// flat world, depth only for order
 constexpr BulletPhysics::dynamics::Constraints FLAT_CONSTRAINTS =
     BulletPhysics::dynamics::FREEZE_POSITION_Z | BulletPhysics::dynamics::FREEZE_ROTATION_X | BulletPhysics::dynamics::FREEZE_ROTATION_Y;
 
-// shape matching what the entity shows, a flat one is a solid squashed along depth
 static std::unique_ptr<BulletPhysics::collision::collider::Collider> makeCollider(Preset preset)
 {
     using namespace BulletPhysics::collision::collider;
@@ -62,7 +60,7 @@ static std::unique_ptr<BulletPhysics::collision::collider::Collider> makeCollide
         {
             auto cylinder = std::make_unique<CylinderCollider>(0.5, THICKNESS_2D);
 
-            // laid on its side, so its caps face the flat view
+            // on its side, caps face view
             cylinder->setLocalRotation(Quat::fromAxisAngle({1.0, 0.0, 0.0}, M_PI * 0.5));
             return cylinder;
         }
@@ -76,13 +74,11 @@ static std::unique_ptr<BulletPhysics::collision::collider::Collider> makeCollide
     }
 }
 
-// what a preset lies in, flat ones keep depth for ordering alone
 static bool isFlat(Preset preset)
 {
     return preset == Preset::Square || preset == Preset::Circle || preset == Preset::Sprite;
 }
 
-// shapes world of one kind is built from
 void Editor::drawPresetMenu(const char* label, std::initializer_list<Preset> presets)
 {
     if (!ImGui::BeginMenu(label))
@@ -92,7 +88,6 @@ void Editor::drawPresetMenu(const char* label, std::initializer_list<Preset> pre
 
     for (const Preset* preset = presets.begin(); preset != presets.end(); preset++)
     {
-        // last one waits for asset, ready shapes stand apart from it
         if (preset == presets.end() - 1)
         {
             ImGui::Separator();
@@ -116,7 +111,6 @@ void Editor::drawHierarchy()
 
     ImGui::Begin(HIERARCHY_PANEL, &m_showHierarchy);
 
-    // dropping on panel detaches back to root, prefab lands there too
     if (ImGui::BeginDragDropTarget())
     {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(ENTITY_DRAG_TYPE))
@@ -136,7 +130,6 @@ void Editor::drawHierarchy()
 
     if (ImGui::BeginPopup("entities"))
     {
-        // solid and flat live apart, bare entity belongs to neither
         drawPresetMenu("3D", {Preset::Cube, Preset::Sphere, Preset::Model});
         drawPresetMenu("2D", {Preset::Square, Preset::Circle, Preset::Sprite});
 
@@ -150,7 +143,6 @@ void Editor::drawHierarchy()
         ImGui::EndPopup();
     }
 
-    // own tree, guides start fresh
     m_tree.reset();
     m_tree.setRootless(true);
 
@@ -176,7 +168,7 @@ void Editor::drawHierarchy()
 
 void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
 {
-    // hand edited file may loop parents back on themselves
+    // loop guard, hand edited file
     if (depth > MAX_TREE_DEPTH)
     {
         return;
@@ -194,7 +186,7 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
         m_selection = entity;
     }
 
-    // menus and payloads below share row, id keeps them apart per entity
+    // unique id for menu and payload
     ImGui::PushID(id);
 
     BulletRender::interface::contextMenu("entity", [&]() {
@@ -209,7 +201,6 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
         }
     });
 
-    // drag entity onto another to reparent
     if (ImGui::BeginDragDropSource())
     {
         ImGui::SetDragDropPayload(ENTITY_DRAG_TYPE, &entity, sizeof(entity));
@@ -225,7 +216,6 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
             ecs::systems::HierarchySystem::attach(m_world, *static_cast<const ecs::Entity*>(payload->Data), entity);
         }
 
-        // prefab dropped on row becomes its child
         acceptPrefabDrop(entity);
 
         ImGui::EndDragDropTarget();
@@ -248,7 +238,6 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
     m_tree.pop();
 }
 
-// prefab dragged out of explorer joins scene, invalid parent leaves it at root
 void Editor::acceptPrefabDrop(ecs::Entity parent)
 {
     const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(ASSET_DRAG_TYPE);
@@ -260,7 +249,7 @@ void Editor::acceptPrefabDrop(ecs::Entity parent)
 
     std::string key(static_cast<const char*>(payload->Data));
 
-    // explorer drags every file, only prefabs mean anything here
+    // prefabs only
     if (!key.ends_with(PREFAB_EXTENSION))
     {
         return;
@@ -291,7 +280,6 @@ void Editor::createEntity(Preset preset)
     m_pendingCreate.push_back(preset);
 }
 
-// builds what a preset describes, shape and body matching what it shows
 ecs::Entity Editor::spawnEntity(Preset preset)
 {
     const ecs::Entity entity = m_world.create();
@@ -306,7 +294,6 @@ ecs::Entity Editor::spawnEntity(Preset preset)
 
     const bool flat = isFlat(preset);
 
-    // flat ones are sprites, whether picture fills them or only colour does
     std::unique_ptr<ecs::Renderable> renderable;
 
     if (flat)
@@ -320,7 +307,7 @@ ecs::Entity Editor::spawnEntity(Preset preset)
     {
         auto mesh = std::make_unique<ecs::Mesh>();
 
-        // one waiting for an asset stays empty until the inspector fills it
+        // empty until asset picked
         if (preset != Preset::Model)
         {
             mesh->setModelKey(preset == Preset::Cube ? assets::BOX_KEY : assets::SPHERE_KEY);
@@ -342,10 +329,9 @@ ecs::Entity Editor::spawnEntity(Preset preset)
     return entity;
 }
 
-// prefab file read into world, attached where it was dropped
 ecs::Entity Editor::spawnPrefab(const std::string& key, ecs::Entity parent)
 {
-    const ecs::Entity entity = scene::loadPrefab(m_world, project::Project::instance().getPath(key));
+    const ecs::Entity entity = scene::loadPrefab(m_world, key);
 
     if (entity == ecs::INVALID_ENTITY)
     {
@@ -361,7 +347,6 @@ ecs::Entity Editor::spawnPrefab(const std::string& key, ecs::Entity parent)
     return entity;
 }
 
-// what empty project starts from, floor, something on it and light
 void Editor::fillNewScene()
 {
     const bool flat = project::Project::instance().getSettings().mode == project::Mode::Mode2D;
@@ -389,14 +374,13 @@ void Editor::fillNewScene()
         m_world.add<ecs::LightComponent>(entity).light = std::move(light);
     }
 
-    // flat world is lit evenly, shaping it would only fight art
     if (!flat)
     {
         const ecs::Entity entity = m_world.create();
 
         m_world.add<ecs::IdentityComponent>(entity).name = "Directional Light";
 
-        // light points way entity faces, default direction sets that pose
+        // rotation from default direction
         auto& transform = m_world.add<ecs::TransformComponent>(entity);
 
         auto light = std::make_shared<BulletRender::scene::DirectionalLight>();
@@ -417,7 +401,6 @@ void Editor::fillNewScene()
             std::make_unique<BulletPhysics::collision::collider::GroundCollider>(0.0);
     }
 
-    // same thing the menu spawns, only lifted off the ground it rests on
     {
         const ecs::Entity entity = spawnEntity(flat ? Preset::Square : Preset::Cube);
         const glm::vec3 position{0.0f, BODY_HEIGHT, 0.0f};
@@ -430,17 +413,12 @@ void Editor::fillNewScene()
 
 void Editor::openStartScene()
 {
-    const project::Project& project = project::Project::instance();
-    const std::string& key = project.getSettings().startScene;
+    m_scenes.request(project::Project::instance().getSettings().startScene);
 
-    // game names what it starts with, project without it opens empty
-    if (key.empty() || !scene::load(m_world, project.getPath(key)))
+    if (!m_scenes.apply())
     {
         fillNewScene();
-        return;
     }
-
-    m_sceneKey = key;
 }
 
 void Editor::destroyEntity(ecs::Entity entity)
@@ -448,10 +426,9 @@ void Editor::destroyEntity(ecs::Entity entity)
     m_pendingDestroy.push_back(entity);
 }
 
-// children of dead parent go with it
 void Editor::collectSubtree(ecs::Entity entity, std::vector<ecs::Entity>& out) const
 {
-    // hand edited file may loop parents back on themselves
+    // loop guard, hand edited file
     if (std::find(out.begin(), out.end(), entity) != out.end())
     {
         return;
@@ -483,27 +460,17 @@ void Editor::destroySubtree(ecs::Entity entity)
 
 void Editor::applyCommands()
 {
-    // opening replaces world, so it clears first
-    if (m_pendingClear || !m_pendingOpen.empty())
+    if (m_pendingClear || m_scenes.isPending())
     {
         m_selection = ecs::INVALID_ENTITY;
-
-        m_world.clear();
-        m_world.flush();
     }
 
-    if (!m_pendingOpen.empty())
+    if (!m_scenes.apply() && m_pendingClear)
     {
-        m_sceneKey = std::move(m_pendingOpen);
-        scene::load(m_world, project::Project::instance().getPath(m_sceneKey));
-    }
-    else if (m_pendingClear)
-    {
-        m_sceneKey.clear();
+        m_scenes.clear();
         fillNewScene();
     }
 
-    m_pendingOpen.clear();
     m_pendingClear = false;
 
     if (m_pendingPrefab != ecs::INVALID_ENTITY)
@@ -540,7 +507,7 @@ void Editor::applyCommands()
 
     for (const auto& [entity, type] : m_pendingRemove)
     {
-        // physics holds raw pointers into components it was given
+        // physics holds raw pointers, detach first
         m_physics.detach(m_world, entity);
         m_world.detach(entity, type);
     }

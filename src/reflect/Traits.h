@@ -17,7 +17,7 @@ namespace reflect {
 
 // tags
 
-// maps c++ type to its tag and storage
+// c++ type -> tag, storage
 template<class T>
 struct Tag;
 
@@ -33,24 +33,23 @@ template<> struct Tag<glm::vec3>  { static constexpr ValueType TYPE = ValueType:
 template<> struct Tag<glm::vec4>  { static constexpr ValueType TYPE = ValueType::Vec4;   using Stored = glm::vec4; };
 template<> struct Tag<glm::quat>  { static constexpr ValueType TYPE = ValueType::Quat;   using Stored = glm::quat; };
 
-// physics carries doubles, editor and files keep floats
+// double stored as float
 template<> struct Tag<BulletPhysics::math::Vec3> { static constexpr ValueType TYPE = ValueType::Vec3; using Stored = glm::vec3; };
 template<> struct Tag<BulletPhysics::math::Quat> { static constexpr ValueType TYPE = ValueType::Quat; using Stored = glm::quat; };
 
-// enums travel as int
+// enum stored as int
 template<class T>
 struct EnumTag { static constexpr ValueType TYPE = ValueType::Int; using Stored = int; };
 
 template<class T>
 using TagOf = std::conditional_t<std::is_enum_v<T>, EnumTag<T>, Tag<T>>;
 
-// strips reference and const
+// without reference and const
 template<class T>
 using Bare = std::remove_cv_t<std::remove_reference_t<T>>;
 
 // conversion
 
-// bridges storage and accessor types
 template<class To, class From>
 To convert(const From& value)
 {

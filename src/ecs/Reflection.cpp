@@ -33,12 +33,11 @@ using Body = physics::RigidBody;
 using Env = EnvironmentComponent;
 using Transform = view::Transform;
 
-// setLocalScale is overloaded, vector one is meant
+// overloaded, vector one
 using ScaleSetter = void (Transform::*)(const glm::vec3&);
 
 // helpers
 
-// object getter hands out, edited where it stands
 template<class T, class Getter>
 static void reference(Type& type, std::string name, Getter getter, const Type& held)
 {
@@ -69,19 +68,17 @@ static reflect::Field::Condition whenNot(Query query)
 
 // submodules
 
-// nothing may be written on type this project does not own
+// no annotations on submodule types
 static void registerShapes()
 {
     const Type& material = reflect::reflect<collision::PhysicsMaterial>("PhysicsMaterial");
 
     Type& base = reflect::reflect<collider::Collider>("Collider");
 
-    // where shape sits on entity, it need not be centred on it
     property<collider::Collider>(base, "offset", &collider::Collider::getLocalPosition, &collider::Collider::setLocalPosition);
     property<collider::Collider>(base, "rotation", &collider::Collider::getLocalRotation, &collider::Collider::setLocalRotation);
     property<collider::Collider>(base, "trigger", &collider::Collider::isTrigger, &collider::Collider::setTrigger);
 
-    // what collider is, and what it meets
     property<collider::Collider>(base, "layer", &collider::Collider::getLayer, &collider::Collider::setLayer).metadata(reflect::Bits{});
     property<collider::Collider>(base, "mask", &collider::Collider::getMask, &collider::Collider::setMask).metadata(reflect::Bits{});
 
@@ -125,7 +122,7 @@ static void registerLights()
     property<view::SpotLight>(spot, "range", &view::SpotLight::getRange, &view::SpotLight::setRange);
 }
 
-// engine types, where only private state needs saying
+// private state only
 
 static void registerMaterial()
 {
@@ -145,10 +142,9 @@ static void registerMaterial()
     reflect::reflect<SpecularTerm>("SpecularTerm");
     reflect::reflect<NormalTerm>("NormalTerm");
 
-    // cutoff is what mask cuts at, other modes have nothing to cut
+    // mask mode only
     reflect::reflect<SettingsTerm>("SettingsTerm").field("alphaCutoff").setCondition(when<SettingsTerm>(&SettingsTerm::isMasked));
 
-    // light shapes surface, flat picture passes it by
     const Field::Condition lit = when<Material>(&Material::isLit);
 
     Type& material = reflect::reflect<Material>("Material");
@@ -169,13 +165,11 @@ static void registerRenderables()
     Type& sprite = reflect::reflect<Sprite>("Sprite");
     sprite.setLabel("Sprite");
 
-    // set when sprite is made, cube never turns into sphere
     property<Sprite>(sprite, "shape", &Sprite::getShape, &Sprite::setShape).metadata(reflect::Hidden{});
     options<Sprite::Source>(property<Sprite>(sprite, "source", &Sprite::getSource, &Sprite::setSource));
     property<Sprite>(sprite, "frames", &Sprite::getFrames, &Sprite::setFrames).setCondition(sheet);
     property<Sprite>(sprite, "frame", &Sprite::getFrame, &Sprite::setFrame).setCondition(sheet);
 
-    // what script measures placement against
     readOnly<Sprite>(sprite, "sheetSize", &Sprite::getSheetSize).metadata(reflect::Hidden{});
     readOnly<Sprite>(sprite, "frameSize", &Sprite::getFrameSize).metadata(reflect::Hidden{});
 }
@@ -201,7 +195,7 @@ static void registerBodies()
     nested(type, "angularDamping", &RigidBodyComponent::body, &Body::getAngularDamping, &Body::setAngularDamping);
     nested(type, "continuous", &RigidBodyComponent::body, &Body::isContinuous, &Body::setContinuous);
 
-    // axes body may not move or turn along
+    // locked axes
     flag(type, "freezePositionX", &RigidBodyComponent::body, &Body::getConstraints, &Body::setConstraints, physics::FREEZE_POSITION_X).metadata(reflect::Axes{"Freeze Position"});
     flag(type, "freezePositionY", &RigidBodyComponent::body, &Body::getConstraints, &Body::setConstraints, physics::FREEZE_POSITION_Y);
     flag(type, "freezePositionZ", &RigidBodyComponent::body, &Body::getConstraints, &Body::setConstraints, physics::FREEZE_POSITION_Z);
@@ -245,7 +239,7 @@ static void registerComponents()
     property<ScriptComponent>(script, "script", &ScriptComponent::getScriptKey, &ScriptComponent::setScriptKey).metadata(reflect::Asset{});
 }
 
-// base stands before what derives from it, or inherited fields are not found
+// base before derived
 void registerTypes()
 {
     registerShapes();

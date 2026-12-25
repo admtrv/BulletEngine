@@ -14,7 +14,7 @@ enum class Phase : uint8_t {
     PreUpdate,      // input, camera
     FixedUpdate,    // physics
     Update,         // logic
-    PostUpdate,     // followers catch up
+    PostUpdate,     // followers
     Render,         // scene, gizmos
     RenderUi        // game ui, hud
 };

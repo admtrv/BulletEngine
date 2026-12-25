@@ -30,21 +30,19 @@
 namespace BulletEngine {
 namespace ecs {
 
-// what entity is called and what group it belongs to
 class IdentityComponent : public Component {
 public:
     std::string name = "Entity";
-    std::string tag;                // empty for entity nothing looks for
+    std::string tag;
 };
 
 class TransformComponent : public Component {
 public:
     [[= reflect::Skip{}]] BulletRender::scene::Transform transform;
 
-    [[= reflect::Hidden{}]] Entity parent = INVALID_ENTITY;      // hierarchy is dragged, not typed as id
+    [[= reflect::Hidden{}]] Entity parent = INVALID_ENTITY;
 };
 
-// named by asset key, so scene can be written down
 class MaterialSlot {
 public:
     const std::string& getTextureKey() const { return m_texture.getKey(); }
@@ -66,15 +64,14 @@ public:
     bool isFlippedV() const { return m_slot.sampler.flipV; }
     void setFlippedV(bool flipped) { m_slot.sampler.flipV = flipped; }
 
-    // window into the picture
+    // uv window
     const glm::vec2& getTiling() const { return m_slot.uvScale; }
     void setTiling(const glm::vec2& tiling) { m_slot.uvScale = tiling; }
 
     const glm::vec2& getOffset() const { return m_slot.uvOffset; }
     void setOffset(const glm::vec2& offset) { m_slot.uvOffset = offset; }
 
-    // what renderer and editor take
-    bool isFilled() const { return !m_texture.getKey().empty(); }   // key is enough, picture may still be coming
+    bool isFilled() const { return !m_texture.getKey().empty(); }   // by key, texture may still load
     BulletRender::render::TextureSlot get() const;
     const assets::Handle<BulletRender::render::Texture2D>& getTexture() const { return m_texture; }
 
@@ -94,19 +91,17 @@ struct SpecularTerm {
     [[= reflect::Color{}]] glm::vec3 color{0.5f};
     [[= reflect::Inline{}]] MaterialSlot texture;
 
-    [[= reflect::Range{1.0f, 256.0f}]] float shininess = 32.0f;     // phong ns, higher draws tighter highlight
+    [[= reflect::Range{1.0f, 256.0f}]] float shininess = 32.0f;     // phong exponent
 };
 
-// picture with nothing to tint, detail alone
 struct NormalTerm {
     [[= reflect::Inline{}]] MaterialSlot texture;
 };
 
-// alpha and which way faces are seen
 struct SettingsTerm {
     BulletRender::render::AlphaMode alphaMode = BulletRender::render::AlphaMode::Opaque;
 
-    [[= reflect::Range{0.0f, 1.0f}]] float alphaCutoff = 0.5f;   // mask only, below it pixel is dropped
+    [[= reflect::Range{0.0f, 1.0f}]] float alphaCutoff = 0.5f;   // mask mode only
     bool doubleSided = false;
 
     bool isMasked() const { return alphaMode == BulletRender::render::AlphaMode::Mask; }
@@ -114,9 +109,9 @@ struct SettingsTerm {
 
 class Material {
 public:
-    void importFrom(const std::string& mtlPath);    // once, from what model brought, never read again
+    void importFrom(const std::string& modelKey);   // one time copy from .mtl
 
-    void fill(BulletRender::render::Material& material) const;      // what renderer draws with
+    void fill(BulletRender::render::Material& material) const;
 
     bool isLit() const { return shading == BulletRender::render::Shading::Lit; }
 
@@ -125,8 +120,8 @@ public:
     // terms
     ColorTerm diffuse;
     SpecularTerm specular;
-    NormalTerm normal;                      // light shapes it, unlit has no use for it
-    ColorTerm emissive{glm::vec3(0.0f)};    // black gives off nothing, which is usual
+    NormalTerm normal;
+    ColorTerm emissive{glm::vec3(0.0f)};
 
     SettingsTerm settings;
 };
@@ -137,7 +132,7 @@ public:
 
     virtual const assets::Handle<BulletRender::scene::Model>& getModel() const = 0;
 
-    [[= reflect::Speed{0.01f}]] glm::vec3 origin{0.0f};     // point of model that sits where entity does, middle unless moved
+    [[= reflect::Speed{0.01f}]] glm::vec3 origin{0.0f};     // model point at entity position
 
     Material material;
 };
@@ -160,7 +155,6 @@ public:
         Circle
     };
 
-    // whole picture, or one frame of a sheet cut into equal cells
     enum class Source : uint8_t {
         Single,
         Sheet
@@ -177,19 +171,17 @@ public:
     void setSource(int source);
     bool isSheet() const { return m_source == Source::Sheet; }
 
-    // sheet, cells across and down, script walks frames to animate
     const glm::ivec2& getFrames() const { return m_frames; }
     void setFrames(const glm::ivec2& frames);
 
     int getFrame() const { return m_frame; }
     void setFrame(int frame);
 
-    glm::vec2 getSheetSize() const;     // whole picture in pixels, zero until it arrives
-    glm::vec2 getFrameSize() const;     // one cell of it, same thing when there is one cell
+    glm::vec2 getSheetSize() const;     // pixels, zero until loaded
+    glm::vec2 getFrameSize() const;     // one cell, pixels
 
-    void fitFrame();    // rebuilds shape when picture it is cut from changed size
+    void fitFrame();    // rebuild on picture size change
 
-    // uv window onto cell shown, whole picture when there is no sheet
     glm::vec2 getFrameScale() const;
     glm::vec2 getFrameOffset() const;
 
@@ -201,7 +193,6 @@ private:
     glm::ivec2 m_frames{1, 1};
     int m_frame = 0;
 
-    // what shape was built for, picture may arrive long after frame was chosen
     glm::vec2 m_fitted{0.0f};
     Shape m_fittedShape = Shape::Quad;
 
@@ -216,13 +207,13 @@ class CameraComponent : public Component {
 public:
     BulletRender::scene::Projection projection = BulletRender::scene::Projection::Perspective;
 
-    float fov = 60.0f;          // perspective only, vertical angle
-    float height = 10.0f;       // orthographic only, world units view spans
+    float fov = 60.0f;          // perspective only, vertical degrees
+    float height = 10.0f;       // orthographic only, world units
 
     [[= reflect::Name{"near"}]] float nearPlane = 0.1f;
     [[= reflect::Name{"far"}]] float farPlane = 500.0f;
 
-    bool main = false;          // one camera renders, first found when none is marked
+    bool main = false;     // first found if none marked
 };
 
 class LightComponent : public Component {
@@ -238,7 +229,6 @@ public:
     void setScriptKey(const std::string& key);
 };
 
-// what stands behind scene
 class EnvironmentComponent : public Component {
 public:
     enum class Background : uint8_t {
@@ -251,7 +241,7 @@ public:
         Faces
     };
 
-    // in order gl reads them
+    // gl face order
     enum Face {
         Right,
         Left,
@@ -270,7 +260,6 @@ public:
     const glm::vec3& getColor() const { return m_color; }
     void setColor(const glm::vec3& color) { m_color = color; }
 
-    // sky, one image laid out as cross or six faces given one by one
     int getLayout() const { return int(m_layout); }
     void setLayout(int layout);
 
@@ -296,35 +285,32 @@ public:
     const std::string& getBackKey() const { return m_facePixels[Back].getKey(); }
     void setBackKey(const std::string& key) { setFaceKey(Back, key); }
 
-    // what is chosen, editor asks before it draws a field
     bool isSkybox() const { return m_background == Background::Skybox; }
     bool isCross() const { return isSkybox() && m_layout == Layout::Cross; }
     bool isFaces() const { return isSkybox() && m_layout == Layout::Faces; }
 
-    // what renderer takes
     glm::vec3 getClearColor() const;
     std::shared_ptr<BulletRender::render::CubeMap> getSkybox() const;
 
 private:
     void setFaceKey(int face, const std::string& key);
-    std::shared_ptr<BulletRender::render::CubeMap> buildFaces() const;   // nothing until all six are there
+    std::shared_ptr<BulletRender::render::CubeMap> buildFaces() const;   // null until all six loaded
 
     // choice
     Background m_background = Background::Color;
     Layout m_layout = Layout::Cross;
 
-    // what each one holds
     glm::vec3 m_color = BulletRender::colors::Background;
     assets::Handle<BulletRender::render::CubeMap> m_cross;
 
-    // kept as pixels, gl sees them only as one set
+    // pixels, uploaded as one set
     assets::Handle<BulletRender::render::TexturePixels> m_facePixels[FACE_COUNT];
     mutable std::shared_ptr<BulletRender::render::CubeMap> m_faces;
 };
 
 class CanvasComponent : public Component {
 public:
-    int order = 0;              // lower draws first, so higher ends up over it
+    int order = 0;     // lower draws first
 
     bool visible = true;
 };

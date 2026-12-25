@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="assets/images/BulletEngine.png" alt="BulletEngine Logo" width="350">
+    <img src="docs/images/BulletEngine.png" alt="BulletEngine Logo" width="350">
 </p>
 
 <p align="center">
@@ -9,11 +9,11 @@
 <p align="center">
 
   <a href="https://github.com/admtrv/BulletPhysics">
-    <img src="assets/images/BulletPhysics.png" alt="BulletPhysics Logo" height="70">
+    <img src="docs/images/BulletPhysics.png" alt="BulletPhysics Logo" height="70">
   </a>
 
   <a href="https://github.com/admtrv/BulletRender">
-    <img src="assets/images/BulletRender.png" alt="BulletRender Logo" height="70">
+    <img src="docs/images/BulletRender.png" alt="BulletRender Logo" height="70">
   </a>
   
 </p>
@@ -21,7 +21,7 @@
 Small but complete C/C++ 3D/2D game engine with Lua scripting. It combines a graphics engine module and a physics engine module under an ECS-based architecture, with an editor and its own project and scene workflow. The engine follows one core principle: provide a small, solid foundation for common needs, and leave the game-specific architecture to the programmer.
 
 <p align="center">
-    <img src="assets/images/Scene2.gif" alt="Demo Editor" width="650">
+    <img src="docs/images/Scene2.gif" alt="Demo Editor" width="650">
 </p>
 
 ## Features
@@ -38,11 +38,12 @@ Small but complete C/C++ 3D/2D game engine with Lua scripting. It combines a gra
 - **Scenes** save as readable text, so they can be read and fixed by hand as well as by editor
 - **Prefabs** keep an entity with everything below it, place it back anywhere
 - **Assets** of any kind are handled the same way, read off main thread, and reload on the fly when file changes
+- **Build** turns project into standalone game, executable and one package with its assets
 
 ## Demos
 
 <p align="center">
-    <img src="assets/images/Scene1.gif" alt="Demo Model" width="650">
+    <img src="docs/images/Scene1.gif" alt="Demo Model" width="650">
 </p>
 
 <p align="center">
@@ -52,7 +53,7 @@ Small but complete C/C++ 3D/2D game engine with Lua scripting. It combines a gra
 <br>
 
 <p align="center">
-    <img src="assets/images/Scene2.gif" alt="Demo UI" width="650">
+    <img src="docs/images/Scene2.gif" alt="Demo UI" width="650">
 </p>
 
 <p align="center">
@@ -62,7 +63,7 @@ Small but complete C/C++ 3D/2D game engine with Lua scripting. It combines a gra
 <br>
 
 <p align="center">
-    <img src="assets/images/Scene3.gif" alt="Demo Sprites" width="650">
+    <img src="docs/images/Scene3.gif" alt="Demo Sprites" width="650">
 </p>
 
 <p align="center">
@@ -82,6 +83,11 @@ Bundled in `external/`:
 
 - **Lua** and **sol2** for scripting
 
+## Platforms
+
+- **Engine** runs on Linux x86_64
+- **Games** build for Linux x86_64
+
 ## Structure
 
 ```
@@ -91,7 +97,9 @@ src/
 ├── script/       lua runtime and script api
 ├── scene/        reading and writing scenes and prefabs
 ├── assets/       registry and loaders
+├── files/        project folder and game package
 ├── project/      project, its tree and settings
+├── build/        game export
 ├── reflect/      type description
 ├── interface/    editor panels
 └── io/           logging
@@ -102,5 +110,4 @@ src/
 What comes next:
 
 - **Audio**
-- **Build**
 - **Animations**

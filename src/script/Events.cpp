@@ -10,7 +10,7 @@
 namespace BulletEngine {
 namespace script {
 
-constexpr int MAX_DEPTH = 16;       // events answering each other, cut before stack is
+constexpr int MAX_DEPTH = 16;     // recursion limit
 
 void EventBus::listen(const std::string& name, ecs::Entity owner, sol::protected_function handler)
 {
@@ -22,7 +22,6 @@ void EventBus::listen(const std::string& name, ecs::Entity owner, sol::protected
     m_listeners[name].push_back({owner, std::move(handler)});
 }
 
-// silences one handler, entry itself waits for quiet moment
 void EventBus::drop(const std::string& name, size_t index)
 {
     const auto listeners = m_listeners.find(name);
@@ -35,7 +34,6 @@ void EventBus::drop(const std::string& name, size_t index)
 
 void EventBus::emit(const std::string& name, sol::variadic_args args)
 {
-    // event nobody listens to is ordinary, systems come and go
     if (!m_listeners.count(name))
     {
         return;
@@ -49,7 +47,7 @@ void EventBus::emit(const std::string& name, sol::variadic_args args)
 
     m_depth++;
 
-    // handlers subscribing mid call would move map, so it is found again each round
+    // handler may subscribe, map may move
     for (size_t i = 0; ; i++)
     {
         const auto listeners = m_listeners.find(name);
@@ -59,7 +57,7 @@ void EventBus::emit(const std::string& name, sol::variadic_args args)
             break;
         }
 
-        // taken by value, calling it may reach list it lives in
+        // copy, handler may change list
         const sol::protected_function handler = listeners->second[i].handler;
 
         if (!handler.valid())
@@ -74,14 +72,14 @@ void EventBus::emit(const std::string& name, sol::variadic_args args)
             std::cerr << "event handler failed on " << name
                       << ": " << result.get<sol::error>().what() << '\n';
 
-            // dropped, otherwise it fails again on every emit
+            // drop, else error on every emit
             drop(name, i);
         }
     }
 
     m_depth--;
 
-    // silenced entries pile up otherwise, outermost emit is where removing them is safe
+    // compact at outermost emit only
     if (m_depth == 0)
     {
         if (const auto listeners = m_listeners.find(name); listeners != m_listeners.end())
@@ -95,7 +93,7 @@ void EventBus::forget(ecs::Entity owner)
 {
     for (auto& [name, listeners] : m_listeners)
     {
-        // emit may be walking this list, so handlers go quiet rather than away
+        // mark only, emit may walk list
         if (m_depth > 0)
         {
             for (Listener& listener : listeners)

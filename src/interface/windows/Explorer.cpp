@@ -23,11 +23,9 @@ void Editor::drawExplorer()
 
     const project::Entry& root = project::Project::instance().getTree();
 
-    // own tree, guides start fresh
     m_explorerTree.reset();
     m_explorerTree.setRootless(true);
 
-    // dropping on panel moves back to root
     acceptEntryDrop({});
 
     for (size_t i = 0; i < root.children.size(); i++)
@@ -40,7 +38,7 @@ void Editor::drawExplorer()
     ImGui::End();
 }
 
-// either rebuilds tree, so both wait until it is walked
+// after tree walk, both rebuild it
 void Editor::applyEntryCommands()
 {
     project::Project& project = project::Project::instance();
@@ -53,9 +51,9 @@ void Editor::applyEntryCommands()
 
     if (!m_pendingDelete.empty())
     {
-        if (m_pendingDelete == m_sceneKey)
+        if (m_pendingDelete == m_scenes.getKey())
         {
-            m_sceneKey.clear();
+            m_scenes.setKey({});
         }
 
         project.remove(m_pendingDelete);
@@ -63,7 +61,7 @@ void Editor::applyEntryCommands()
     }
 }
 
-// dragged entry lands in named folder, empty means root
+// empty folder is root
 void Editor::acceptEntryDrop(const std::string& folder)
 {
     if (!ImGui::BeginDragDropTarget())
@@ -84,7 +82,6 @@ void Editor::acceptEntryDrop(const std::string& folder)
 
 void Editor::drawEntry(const project::Entry& entry, bool last)
 {
-    // shut until asked, project opens on its own terms rather than spilling every folder
     const bool opened = m_opened.count(entry.key) != 0;
 
     if (m_explorerTree.row(&entry, entry.name.c_str(), last, m_explorerSelection == entry.key, entry.directory, !opened))
@@ -104,7 +101,7 @@ void Editor::drawEntry(const project::Entry& entry, bool last)
         }
     }
 
-    // menus and payloads share row, id keeps them apart per entry
+    // unique id for menu and payload
     ImGui::PushID(entry.key.c_str());
 
     BulletRender::interface::contextMenu("entry", [&]() {
@@ -114,7 +111,6 @@ void Editor::drawEntry(const project::Entry& entry, bool last)
         }
     });
 
-    // file carries key to asset field, both kinds carry it to folder
     if (ImGui::BeginDragDropSource())
     {
         ImGui::SetDragDropPayload(entry.directory ? FOLDER_DRAG_TYPE : ASSET_DRAG_TYPE,

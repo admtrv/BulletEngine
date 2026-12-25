@@ -12,7 +12,6 @@
 namespace BulletEngine {
 namespace script {
 
-// body of this entity, none while it carries no rigid body
 static BulletPhysics::dynamics::RigidBody* bodyOf(ecs::World& world, ecs::Entity entity)
 {
     auto* component = world.get<ecs::RigidBodyComponent>(entity);
@@ -28,7 +27,6 @@ void installPhysics(sol::environment& environment, ecs::World& world, ecs::Entit
 {
     sol::table body = environment.create_named("body");
 
-    // steady push, meant for onFixedUpdate
     body["addForce"] = [&world, entity](const glm::vec3& force) {
         if (auto* rigid = bodyOf(world, entity))
         {
@@ -43,11 +41,10 @@ void installPhysics(sol::environment& environment, ecs::World& world, ecs::Entit
         }
     };
 
-    // one off kick, jumps and hits
     body["addImpulse"] = [&world, entity](const glm::vec3& impulse) {
         auto* rigid = bodyOf(world, entity);
 
-        // inverse mass is zero for bodies simulation never moves
+        // zero inverse mass, immovable body
         if (!rigid || rigid->getInverseMass() == 0.0)
         {
             return;
@@ -58,7 +55,6 @@ void installPhysics(sol::environment& environment, ecs::World& world, ecs::Entit
 
     sol::table physics = environment.create_named("physics");
 
-    // what ray met first, or nothing, layers narrow search
     physics["raycast"] = [&simulation](const glm::vec3& origin, const glm::vec3& direction, float distance, sol::optional<unsigned> mask, sol::this_state state) -> sol::object {
         const ecs::systems::RayResult result = simulation.raycast(origin, glm::normalize(direction), distance, mask.value_or(~0u));
 

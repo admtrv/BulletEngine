@@ -26,7 +26,6 @@ void PhysicsSystem::report(ContactPhase phase, BulletPhysics::collision::collide
     const Entity first = entityOf(a);
     const Entity second = entityOf(b);
 
-    // collider world no longer knows has no entity to tell
     if (first == INVALID_ENTITY || second == INVALID_ENTITY)
     {
         return;
@@ -34,7 +33,7 @@ void PhysicsSystem::report(ContactPhase phase, BulletPhysics::collision::collide
 
     const bool trigger = (a && a->isTrigger()) || (b && b->isTrigger());
 
-    // normal runs from to b, so it points away from whoever is told
+    // normal away from receiver
     m_events.push_back({phase, first, second, point, normal, depth, trigger});
     m_events.push_back({phase, second, first, point, -normal, depth, trigger});
 }
@@ -86,7 +85,7 @@ void PhysicsSystem::watch(World& world)
     world.addListener([this, &world](Entity entity) { detach(world, entity); });
 }
 
-// world holds raw pointers into components, so both have to go before they are freed
+// raw pointers in world, remove before free
 void PhysicsSystem::detach(World& world, Entity entity)
 {
     if (auto* component = world.get<RigidBodyComponent>(entity))
@@ -107,7 +106,6 @@ void PhysicsSystem::update(World& world, float dt)
 {
     sync(world, false);
 
-    // physics keeps its own clock, frame time only says how much of it passed
     m_physicsWorld.update(dt);
 
     publishTransforms(world);
@@ -145,7 +143,7 @@ void PhysicsSystem::sync(World& world, bool adoptPoses)
 
         const auto* transformComponent = world.get<TransformComponent>(entity);
 
-        // a shape without a body is placed straight from transform, nothing simulates it
+        // no body, pose from transform
         if (!rigidBodyComponent)
         {
             if (transformComponent)
@@ -162,10 +160,10 @@ void PhysicsSystem::sync(World& world, bool adoptPoses)
 
         alive.insert(&rigidBodyComponent->body);
 
-        // body born mid play has never been stepped, it still owes its pose to transform
+        // new body, pose from transform
         const bool isNew = m_simulated.insert(entity).second;
 
-        // transform owns pose, simulation takes over once it runs
+        // transform owns pose until play
         if (transformComponent && (adoptPoses || isNew))
         {
             const glm::vec3 position = transformComponent->transform.getPosition();
@@ -175,20 +173,18 @@ void PhysicsSystem::sync(World& world, bool adoptPoses)
             rigidBodyComponent->body.setOrientation({rotation.w, rotation.x, rotation.y, rotation.z});
         }
 
-        // shape and mass decide how body spins, both may change between steps
+        // inertia from shape and mass
         if (collider)
         {
             rigidBodyComponent->body.setInverseInertiaLocal(collider->inverseInertia(rigidBodyComponent->body.getMass()));
         }
 
-        // world takes each body once, second call would list it twice
+        // no duplicates in world
         m_physicsWorld.addBody(&rigidBodyComponent->body, collider);
     }
 
-    // entity that dropped its body starts over if it gets another
     std::erase_if(m_simulated, [&world](Entity entity) { return !world.has<RigidBodyComponent>(entity); });
 
-    // body whose entity is gone has nothing left to follow
     const auto& bodies = m_physicsWorld.getBodies();
 
     for (size_t i = bodies.size(); i > 0; i--)

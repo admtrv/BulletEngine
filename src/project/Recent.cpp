@@ -15,9 +15,8 @@ namespace project {
 
 namespace fs = std::filesystem;
 
-constexpr size_t MAX_PATHS = 10;        // older ones fall off end
+constexpr size_t MAX_PATHS = 10;
 
-// where list lives, beside whatever else user owns
 static fs::path listPath()
 {
     const char* home = std::getenv("HOME");
@@ -39,7 +38,7 @@ Recent::Recent()
 
     while (m_paths.size() < MAX_PATHS && std::getline(file, line))
     {
-        // only absolute paths were ever written, anything else is not ours
+        // skip broken lines
         if (!line.empty() && line.front() == '/')
         {
             m_paths.push_back(line);
@@ -80,7 +79,6 @@ void Recent::write() const
         file << line << '\n';
     }
 
-    // list outlives run only if it reaches disk before window closes
     file.flush();
 }
 

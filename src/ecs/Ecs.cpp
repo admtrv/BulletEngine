@@ -33,7 +33,7 @@ void World::destroy(Entity entity)
 
     m_entities.erase(it);
 
-    // out of world at once, its components live until frame ends
+    // components live until flush
     m_destroyed.push_back(entity);
 }
 

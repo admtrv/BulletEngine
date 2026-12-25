@@ -55,7 +55,7 @@ Field makeField(std::string name, Getter getter)
     );
 }
 
-// object behind unique_ptr, concrete type resolved at runtime
+// object behind unique_ptr, concrete type at runtime
 template<class C, class P>
 Field makeObjectField(std::string name, P C::* member)
 {
@@ -87,7 +87,7 @@ Field makeObjectField(std::string name, P C::* member)
     return field;
 }
 
-// factory, skipped for abstract types
+// skipped for abstract types
 template<class T>
 void attachFactory(Type& type)
 {
@@ -115,7 +115,6 @@ Field makeValueObjectField(std::string name, N C::* member)
     );
 }
 
-// field reached through nested member, owner may inherit that member
 template<class Owner, class C, class N, class Getter, class Setter>
 Field makeNestedField(std::string name, N C::* member, Getter getter, Setter setter)
 {
@@ -136,7 +135,7 @@ Field makeNestedField(std::string name, N C::* member, Getter getter, Setter set
     );
 }
 
-// single bit of nested mask, reads and writes as bool
+// one bit of mask as bool
 template<class C, class N, class Getter, class Setter, class Bits>
 Field makeFlagField(std::string name, N C::* member, Getter getter, Setter setter, Bits bits)
 {
@@ -185,7 +184,6 @@ consteval bool hasNote()
     return !std::meta::annotations_of_with_type(MEMBER, ^^A).empty();
 }
 
-// every annotation is carried over as it stands, nothing here knows what they mean
 template<std::meta::info MEMBER>
 void applyNotes(Field& field)
 {
@@ -193,12 +191,10 @@ void applyNotes(Field& field)
     {
         using A = typename[:std::meta::type_of(entry):];
 
-        // caption is part of what field is called, rest only describes it
         if constexpr (std::is_same_v<A, Label>)
         {
             field.setLabel(std::meta::extract<A>(entry).text);
         }
-        // Name and Skip shaped field before it existed
         else if constexpr (!std::is_same_v<A, Name> && !std::is_same_v<A, Skip>)
         {
             field.metadata(std::meta::extract<A>(entry));
@@ -206,13 +202,9 @@ void applyNotes(Field& field)
     }
 }
 
-// what type declares
-
-// what Tag knows, so it reads as plain value
 template<class M>
 concept Scalar = requires { Tag<Bare<M>>::TYPE; };
 
-// unique_ptr and such, what stands there is chosen at runtime
 template<class M>
 concept Pointer = requires { typename M::element_type; };
 
@@ -229,7 +221,7 @@ consteval const char* nameOf()
     }
 }
 
-// static, since neither vector nor string_view outlives consteval
+// static, vector and string_view cannot leave consteval
 template<class E>
 consteval std::span<const char* const> optionsOf()
 {
@@ -243,7 +235,6 @@ consteval std::span<const char* const> optionsOf()
     return std::define_static_array(names);
 }
 
-// what enum may hold, for member and for property that hands it out as int
 template<class E>
 Field& options(Field& field)
 {
@@ -277,7 +268,6 @@ void addMember(Type& type)
 
     Field field = makeAnyField<T, MEMBER>();
 
-    // names enum may take come from enum itself
     if constexpr (std::is_enum_v<M>)
     {
         options<M>(field);
@@ -301,7 +291,7 @@ void describe(Type& type)
     }
 }
 
-// base has to stand in registry already, fields are reached through it, not copied
+// base registered first
 template<class T>
 void attachBase(Type& type)
 {
@@ -326,8 +316,6 @@ Type& reflect(const char* name = nullptr)
     return type;
 }
 
-// what type cannot declare, spelled out for it
-
 template<class T, class Getter, class Setter>
 Field& property(Type& type, std::string name, Getter getter, Setter setter)
 {
@@ -344,7 +332,6 @@ Field& readOnly(Type& type, std::string name, Getter getter)
     return type.getLastField();
 }
 
-// field of object component holds, that object shows no row of its own
 template<class T, class N, class Getter, class Setter>
 Field& nested(Type& type, std::string name, N T::* member, Getter getter, Setter setter)
 {
@@ -353,7 +340,6 @@ Field& nested(Type& type, std::string name, N T::* member, Getter getter, Setter
     return type.getLastField();
 }
 
-// one bit of mask that object keeps
 template<class T, class N, class Getter, class Setter, class Mask>
 Field& flag(Type& type, std::string name, N T::* member, Getter getter, Setter setter, Mask mask)
 {

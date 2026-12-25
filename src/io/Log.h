@@ -15,7 +15,7 @@
 namespace BulletEngine {
 namespace io {
 
-// for now only a mirror of the standard streams, a real logger comes later
+// mirror of standard streams
 class Log {
 public:
     static Log& instance();
@@ -28,7 +28,7 @@ public:
 
     std::string getText() const;
 
-    uint32_t getRevision() const;                                                        // grows on every change, reader knows its copy went stale
+    uint32_t getRevision() const;     // grows on every write
 
 private:
     Log() = default;
@@ -39,7 +39,6 @@ private:
 
     void trim();
 
-    // what a stream writes goes to the journal and on to the terminal
     class Sink : public std::streambuf {
     public:
         explicit Sink(std::ostream& stream);

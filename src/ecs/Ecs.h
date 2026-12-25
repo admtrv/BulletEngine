@@ -31,11 +31,11 @@ public:
 
     Entity create();
 
-    void destroy(Entity entity);     // marked now and dropped by flush
-    void clear();                    // all at once, walking getEntities while destroying would skip half
+    void destroy(Entity entity);     // deferred until flush
+    void clear();
     void flush();
 
-    void addListener(Listener listener) { m_listeners.push_back(std::move(listener)); }  // called with each entity right before its components go
+    void addListener(Listener listener) { m_listeners.push_back(std::move(listener)); }  // before components removed
 
     bool isAlive(Entity entity) const;
 

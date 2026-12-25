@@ -10,7 +10,7 @@
 namespace BulletEngine {
 namespace app {
 
-constexpr size_t WORKERS_SPARE = 1;     // core left to main thread
+constexpr size_t WORKERS_SPARE = 1;     // for main thread
 constexpr size_t WORKERS_LEAST = 1;
 
 TaskExecutor& TaskExecutor::instance()
@@ -60,7 +60,7 @@ void TaskExecutor::stop()
     }
 
     m_wakeup.notify_all();
-    m_workers.clear();      // joins, so nothing reaches finished after it
+    m_workers.clear();     // joins, nothing touches finished after
 
     const std::lock_guard lock(m_mutex);
     m_finished.clear();
@@ -73,7 +73,7 @@ void TaskExecutor::submit(Work work, Done done)
         return;
     }
 
-    // nobody to wait for without workers
+    // no workers, run inline
     if (m_workers.empty())
     {
         work();
@@ -103,7 +103,7 @@ void TaskExecutor::drain()
         ready.swap(m_finished);
     }
 
-    // done may submit again, so mutex is let go of first
+    // unlock first, done may submit
     for (const Done& done : ready)
     {
         try

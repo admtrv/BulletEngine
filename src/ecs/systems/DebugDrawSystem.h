@@ -17,14 +17,12 @@ namespace BulletEngine {
 namespace ecs {
 namespace systems {
 
-// gizmos over scene, each layer on its own
 class DebugDrawSystem {
 public:
     explicit DebugDrawSystem(std::shared_ptr<BulletRender::render::Lines> lines);
 
     void draw(World& world, Entity selected, const std::vector<BulletPhysics::collision::Manifold>& contacts);
 
-    // layers, selected entity keeps its axes either way
     bool isShowColliders() const { return m_showColliders; }
     void setShowColliders(bool show) { m_showColliders = show; }
 

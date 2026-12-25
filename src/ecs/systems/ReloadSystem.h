@@ -14,7 +14,7 @@ namespace BulletEngine {
 namespace ecs {
 namespace systems {
 
-// puts files edited outside editor back into world
+// hot reload
 class ReloadSystem {
 public:
     void update(World& world, float dt);

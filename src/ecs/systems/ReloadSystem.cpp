@@ -26,7 +26,6 @@ void ReloadSystem::update(World& world, float dt)
     }
 }
 
-// asset fields say so themselves, new one needs no word here
 void ReloadSystem::reloadObject(const reflect::Type& type, void* instance, const std::vector<std::string>& keys)
 {
     for (const reflect::Field* field : type.getAllFields())
@@ -48,7 +47,7 @@ void ReloadSystem::reloadObject(const reflect::Type& type, void* instance, const
             continue;
         }
 
-        // key set back on itself pulls asset in again, past empty cache
+        // same key, forces reload
         const std::string key = field->get(instance).get<std::string>();
 
         if (std::find(keys.begin(), keys.end(), key) != keys.end())
@@ -62,7 +61,7 @@ void ReloadSystem::reload(World& world, const std::vector<std::string>& keys)
 {
     const reflect::Registry& registry = reflect::Registry::instance();
 
-    // slot stays until it is forgotten, so a key set back on itself would find the old asset
+    // clear slot, else old asset found
     for (const std::string& key : keys)
     {
         assets::Registry::instance().forget(key);

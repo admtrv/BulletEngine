@@ -5,7 +5,7 @@
 #include "Loaders.h"
 
 #include "assets/Registry.h"
-#include "project/Project.h"
+#include "files/FileSystem.h"
 #include "script/Script.h"
 
 #include "render/text/FontLoader.h"
@@ -17,11 +17,12 @@
 #include <any>
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
+#include <filesystem>
 #include <iostream>
-#include <sstream>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace BulletEngine {
@@ -54,11 +55,10 @@ static bool startsWith(const std::string& key, const char* prefix)
     return key.rfind(prefix, 0) == 0;
 }
 
-// shape key spells out, built from numbers following its prefix
 struct Primitive {
     const char* prefix;
     const char* label;
-    size_t arity;       // how many numbers it takes, shorter key gets default size instead
+    size_t arity;     // numbers in key, default size if fewer
 
     using Model = std::shared_ptr<BulletRender::scene::Model>;
 
@@ -90,7 +90,6 @@ static const Primitive PRIMITIVES[] = {
     }, makeDefault<BulletRender::scene::Circle>}
 };
 
-// primitive key names, nothing when it points at file instead
 static const Primitive* findPrimitive(const std::string& key)
 {
     for (const Primitive& primitive : PRIMITIVES)
@@ -104,46 +103,62 @@ static const Primitive* findPrimitive(const std::string& key)
     return nullptr;
 }
 
-static std::vector<BulletRender::scene::MeshData> readModel(const std::string& source)
+std::string materialKey(const std::string& modelKey)
 {
-    // primitive is spelled out in key, nothing to read for it
-    if (findPrimitive(source))
+    return std::filesystem::path(modelKey).replace_extension(".mtl").generic_string();
+}
+
+template<class Decode>
+static auto readAsset(const std::string& key, Decode decode) -> std::invoke_result_t<Decode, const std::vector<unsigned char>&>
+{
+    const std::optional<std::vector<unsigned char>> bytes = files::FileSystem::instance().read(key);
+
+    if (!bytes)
+    {
+        std::cerr << "file missing: " << key << '\n';
+        return {};
+    }
+
+    return decode(*bytes);
+}
+
+static BulletRender::render::TexturePixels readTexture(const std::string& key)
+{
+    return readAsset(key, [&key](const auto& bytes) { return BulletRender::render::TextureLoader::decode(bytes, key); });
+}
+
+static std::vector<BulletRender::scene::MeshData> readModel(const std::string& key)
+{
+    // no file behind primitive
+    if (findPrimitive(key))
     {
         return {};
     }
 
-    return BulletRender::scene::ModelLoader::read(source);
+    return readAsset(key, [&key](const std::vector<unsigned char>& bytes) {
+        const std::string materials = files::FileSystem::instance().readText(materialKey(key)).value_or("");
+        return BulletRender::scene::ModelLoader::decode({bytes.begin(), bytes.end()}, materials, key);
+    });
 }
 
 static std::shared_ptr<BulletRender::scene::Model> buildModel(const std::string& path, const std::vector<BulletRender::scene::MeshData>& meshes)
 {
     const Primitive* primitive = findPrimitive(path);
 
-    // primitive is spelled out in key itself, file one is named by where it sits in project
     if (!primitive)
     {
-        return BulletRender::scene::ModelLoader::upload(meshes, project::Project::instance().getKey(path));
+        return BulletRender::scene::ModelLoader::upload(meshes, path);
     }
 
     const std::vector<float> args = parseNumbers(std::string_view(path).substr(std::string_view(primitive->prefix).size()));
 
-    // key short of numbers still names shape, one of default size
+    // too few numbers, default size
     const Primitive::Model model = args.size() >= primitive->arity ? primitive->build(args) : primitive->fallback();
     model->setName(path);
 
     return model;
 }
 
-// capture names asset by where it sits in project, worker only knows disk path
-template<class T>
-static T& toKey(T& pixels)
-{
-    pixels.path = project::Project::instance().getKey(pixels.path);
-
-    return pixels;
-}
-
-// nothing read means slot failed
 static std::shared_ptr<BulletRender::render::TexturePixels> keepPixels(BulletRender::render::TexturePixels& pixels)
 {
     if (pixels.empty())
@@ -156,21 +171,18 @@ static std::shared_ptr<BulletRender::render::TexturePixels> keepPixels(BulletRen
 
 static std::shared_ptr<script::Script> loadScript(const std::string& key)
 {
-    std::ifstream file(project::Project::instance().getPath(key));
+    std::optional<std::string> text = files::FileSystem::instance().readText(key);
 
-    if (!file)
+    if (!text)
     {
         std::cerr << "script load failed: " << key << '\n';
         return nullptr;
     }
 
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-
-    return std::make_shared<script::Script>(script::Script{std::move(buffer).str()});
+    return std::make_shared<script::Script>(script::Script{std::move(*text)});
 }
 
-// trimmed, so proportions that come out the same share one model
+// trimmed, equal proportions share model
 std::string quadKey(const glm::vec2& size)
 {
     char key[64];
@@ -199,10 +211,6 @@ void registerLoaders()
 {
     Registry& registry = Registry::instance();
 
-    registry.setResolver([](const std::string& key) {
-        return findPrimitive(key) ? key : project::Project::instance().getPath(key);
-    });
-
     registry.setLoader<BulletRender::scene::Model>(
         [](const std::string& key) { return std::any(std::make_pair(key, readModel(key))); },
         [](std::any& ready) {
@@ -211,24 +219,25 @@ void registerLoaders()
         });
 
     registry.setLoader<BulletRender::render::Texture2D>(
-        [](const std::string& path) { return std::any(BulletRender::render::TextureLoader::read(path)); },
-        [](std::any& ready) { return BulletRender::render::TextureLoader::upload(toKey(std::any_cast<BulletRender::render::TexturePixels&>(ready))); });
+        [](const std::string& key) { return std::any(readTexture(key)); },
+        [](std::any& ready) { return BulletRender::render::TextureLoader::upload(std::any_cast<BulletRender::render::TexturePixels&>(ready)); });
 
-    // face stays pixels, gl sees it only as part of set
+    // uploaded as part of cubemap
     registry.setLoader<BulletRender::render::TexturePixels>(
-        [](const std::string& path) { return std::any(BulletRender::render::TextureLoader::read(path)); },
-        [](std::any& ready) { return keepPixels(toKey(std::any_cast<BulletRender::render::TexturePixels&>(ready))); });
+        [](const std::string& key) { return std::any(readTexture(key)); },
+        [](std::any& ready) { return keepPixels(std::any_cast<BulletRender::render::TexturePixels&>(ready)); });
 
     registry.setLoader<BulletRender::render::Font>(
-        [](const std::string& path) { return std::any(BulletRender::render::FontLoader::read(path)); },
+        [](const std::string& key) { return std::any(readAsset(key, [](const auto& bytes) { return bytes; })); },
         [](std::any& ready) { return BulletRender::render::FontLoader::upload(std::move(std::any_cast<std::vector<unsigned char>&>(ready))); });
 
-    // faces given one by one are their own assets, so this key names cross
+    // cross layout only
     registry.setLoader<BulletRender::render::CubeMap>(
-        [](const std::string& path) { return std::any(BulletRender::render::CubeMapLoader::readCross(path)); },
-        [](std::any& ready) { return BulletRender::render::CubeMapLoader::upload(toKey(std::any_cast<BulletRender::render::CubeMapPixels&>(ready))); });
+        [](const std::string& key) { return std::any(readAsset(key, [&key](const auto& bytes) { return BulletRender::render::CubeMapLoader::decodeCross(bytes, key); })); },
+        [](std::any& ready) { return BulletRender::render::CubeMapLoader::upload(std::any_cast<BulletRender::render::CubeMapPixels&>(ready)); });
 
-    registry.setLoader<script::Script>(loadScript);
+    // sync, script needed same frame
+    registry.setLoader<script::Script>(loadScript, Registry::Mode::Sync);
 }
 
 } // namespace assets

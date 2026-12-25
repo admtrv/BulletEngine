@@ -16,7 +16,6 @@
 namespace BulletEngine {
 namespace reflect {
 
-// every registered type
 class Registry {
 public:
     static Registry& instance();
@@ -32,7 +31,7 @@ public:
 
     const std::vector<Type*>& getTypes() const { return m_order; }
 
-    std::vector<const Type*> getDerived(const Type& base) const;                         // types that derive from the given one and can be built
+    std::vector<const Type*> getDerived(const Type& base) const;     // constructible only
 
 private:
     Registry() = default;

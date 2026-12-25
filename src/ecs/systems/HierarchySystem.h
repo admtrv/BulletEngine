@@ -14,12 +14,11 @@ class TransformComponent;
 
 namespace systems {
 
-// keeps transform links in step with parent each component names
 class HierarchySystem {
 public:
     void update(World& world);
 
-    // refuses links that would close a cycle
+    // refuses cycles
     static bool canAttach(World& world, Entity child, Entity parent);
     static void attach(World& world, Entity child, Entity parent);
 

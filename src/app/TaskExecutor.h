@@ -19,16 +19,16 @@ namespace app {
 
 class TaskExecutor {
 public:
-    using Work = std::function<void()>;     // runs on worker
-    using Done = std::function<void()>;     // runs on main thread
+    using Work = std::function<void()>;     // on worker
+    using Done = std::function<void()>;     // on main thread
 
     static TaskExecutor& instance();
 
     // workers
-    void start(size_t workers = 0);     // zero asks hardware how many it has
-    void stop();                        // waits for what runs, drops what waits
+    void start(size_t workers = 0);     // zero means hardware count
+    void stop();                        // finish running, drop queued
 
-    // produce runs on worker, its result reaches apply on main thread
+    // produce on worker, apply on main thread
     template<class Produce, class Apply>
     void run(Produce produce, Apply apply)
     {
@@ -38,7 +38,7 @@ public:
                [apply = std::move(apply), result]() { apply(std::move(*result)); });
     }
 
-    void drain();   // runs every Done collected so far, once per frame
+    void drain();   // once per frame
 
 private:
     TaskExecutor() = default;

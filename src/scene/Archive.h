@@ -13,7 +13,7 @@
 namespace BulletEngine {
 namespace scene {
 
-// text tree, one node per line, nesting by indent
+// text tree, node per line, nesting by indent
 class Node {
 public:
     Node() = default;
@@ -61,7 +61,6 @@ bool fromText(const std::string& text, glm::vec4& out);
 bool fromText(const std::string& text, glm::quat& out);
 
 bool write(const Node& root, const std::string& path);
-bool read(Node& root, const std::string& path);
 
 std::string toString(const Node& root);
 bool fromString(Node& root, const std::string& text);

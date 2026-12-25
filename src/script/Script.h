@@ -9,7 +9,6 @@
 namespace BulletEngine {
 namespace script {
 
-// source of one lua file
 struct Script {
     std::string source;
 };

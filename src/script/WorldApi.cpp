@@ -6,16 +6,15 @@
 #include "Binding.h"
 
 #include "ecs/Components.h"
-#include "project/Project.h"
 #include "reflect/Registry.h"
 #include "scene/Serializer.h"
 
+#include <iostream>
 #include <string>
 
 namespace BulletEngine {
 namespace script {
 
-// component of registered type, attached to entity, handle empty when it cannot be built
 static Handle addComponent(ecs::World& world, ecs::Entity entity, const std::string& name)
 {
     const reflect::Type* type = findType(name);
@@ -25,7 +24,7 @@ static Handle addComponent(ecs::World& world, ecs::Entity entity, const std::str
         return {};
     }
 
-    // entity already carrying it keeps one it has
+    // existing component reused
     if (world.has(entity, type->getIndex()))
     {
         return {&world, entity, type};
@@ -47,7 +46,6 @@ void installWorld(sol::environment& environment, ecs::World& world)
 {
     sol::table table = environment.create_named("world");
 
-    // named entity at origin, caller adds rest
     table["spawn"] = [&world](sol::optional<std::string> name) {
         const ecs::Entity entity = world.create();
 
@@ -58,18 +56,16 @@ void installWorld(sol::environment& environment, ecs::World& world)
         return entity;
     };
 
-    // copy of entity that already stands, cheap way to repeat something
     table["clone"] = [&world](ecs::Entity entity) {
         return scene::clone(world, entity);
     };
 
-    // entity built from prefab file, nothing when key leads nowhere
     table["instantiate"] = [&world](const std::string& key) -> sol::optional<ecs::Entity> {
-        const ecs::Entity entity = scene::loadPrefab(world, project::Project::instance().getPath(key));
+        const ecs::Entity entity = scene::loadPrefab(world, key);
         return entity != ecs::INVALID_ENTITY ? sol::optional<ecs::Entity>(entity) : sol::nullopt;
     };
 
-    // marked now, components live until frame ends
+    // deferred until flush
     table["destroy"] = [&world](ecs::Entity entity) {
         world.destroy(entity);
     };
@@ -78,18 +74,15 @@ void installWorld(sol::environment& environment, ecs::World& world)
         return world.isAlive(entity);
     };
 
-    // component by reflected name, handle lets script fill it in
     table["add"] = [&world](ecs::Entity entity, const std::string& name) {
         return addComponent(world, entity, name);
     };
 
-    // same reach as get, for entity script found rather than owns
     table["get"] = [&world](ecs::Entity entity, const std::string& name) -> Handle {
         const reflect::Type* type = findType(name);
         return type ? Handle{&world, entity, type} : Handle{};
     };
 
-    // first entity carrying that name, nothing when none does
     table["find"] = [&world](const std::string& name) -> sol::optional<ecs::Entity> {
         for (ecs::Entity entity : world.getEntities())
         {
@@ -104,7 +97,6 @@ void installWorld(sol::environment& environment, ecs::World& world)
         return sol::nullopt;
     };
 
-    // every entity sharing tag, nothing matches empty one
     table["findByTag"] = [&world](const std::string& tag, sol::this_state state) {
         sol::table found = sol::state_view(state).create_table();
 
@@ -126,7 +118,6 @@ void installWorld(sol::environment& environment, ecs::World& world)
         return found;
     };
 
-    // every entity carrying component, by its reflected name
     table["findWith"] = [&world](const std::string& name, sol::this_state state) {
         sol::table found = sol::state_view(state).create_table();
         const reflect::Type* type = findType(name);

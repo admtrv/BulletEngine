@@ -22,7 +22,7 @@ namespace fs = std::filesystem;
 
 constexpr const char* LAUNCHER_TITLE = "Projects";
 constexpr const char* CREATE_TITLE = "New Project";
-constexpr const char* FIRST_SCENE = "Scene.scene";      // beside project file, sorting assets is up to user
+constexpr const char* FIRST_SCENE = "Scene.scene";
 
 constexpr float CARD_HEIGHT = 28.0f;
 constexpr float FORM_WIDTH = 420.0f;
@@ -74,7 +74,6 @@ void Launcher::drawBar()
     }
 }
 
-// name then path, forgotten by button at far end
 void Launcher::drawCard(const std::string& path)
 {
     const float buttonWidth = ImGui::CalcTextSize("Delete").x + ImGui::GetStyle().FramePadding.x * 2.0f;
@@ -84,7 +83,6 @@ void Launcher::drawCard(const std::string& path)
     const float cardWidth = ImGui::GetContentRegionAvail().x;
     const ImVec2 corner = ImGui::GetCursorScreenPos();
 
-    // folder may be gone since it was last opened, saying so beats failing on click
     const bool there = fs::is_directory(path);
 
     ImGui::BeginDisabled(!there);
@@ -94,7 +92,7 @@ void Launcher::drawCard(const std::string& path)
         open(path);
     }
 
-    // drawn back over row selectable took
+    // text over selectable
     ImGui::SetCursorScreenPos({corner.x + padding, corner.y + padding});
     ImGui::TextUnformatted(fs::path(path).filename().string().c_str());
 
@@ -113,7 +111,7 @@ void Launcher::drawCard(const std::string& path)
 
 void Launcher::drawRecent()
 {
-    // card may open project, which reorders very list being walked
+    // copy, card may reorder list
     const std::vector<std::string> paths = project::Recent::instance().getPaths();
 
     for (const std::string& path : paths)
@@ -138,7 +136,6 @@ void Launcher::drawCreate()
         return;
     }
 
-    // starts somewhere sensible, so field is edited rather than filled
     if (m_folderSlot.path[0] == '\0')
     {
         const char* home = std::getenv("HOME");
@@ -179,7 +176,6 @@ void Launcher::drawCreate()
         settings.startScene = FIRST_SCENE;
         settings.mode = m_mode;
 
-        // project lives in folder of its own, named after itself
         const std::string folder = (fs::path(m_folderSlot.path) / settings.name).generic_string();
 
         if (project::Project::create(folder, settings) && open(folder))
@@ -226,7 +222,7 @@ void Launcher::draw()
         drawCreate();
     }
 
-    // list is walked while drawing, so what it loses waits for end of frame
+    // deferred, list walked above
     if (!m_pendingDelete.empty())
     {
         project::Recent::instance().remove(m_pendingDelete);

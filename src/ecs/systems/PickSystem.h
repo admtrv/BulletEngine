@@ -17,12 +17,11 @@ namespace BulletEngine {
 namespace ecs {
 namespace systems {
 
-// entity under cursor, found by casting ray into world
 class PickSystem {
 public:
     explicit PickSystem(const PhysicsSystem& physics);
 
-    Entity pick(World& world, const BulletRender::scene::Camera& camera, const glm::vec2& cursor, const glm::vec2& viewport) const;     // camera comes along, editor may be looking through another one by now
+    Entity pick(World& world, const BulletRender::scene::Camera& camera, const glm::vec2& cursor, const glm::vec2& viewport) const;
 
 private:
     static BulletPhysics::collision::Ray rayThroughCursor(const BulletRender::scene::Camera& camera, const glm::vec2& cursor, const glm::vec2& viewport);

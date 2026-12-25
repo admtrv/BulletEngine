@@ -8,6 +8,7 @@
 #include "ecs/systems/PhysicsEvents.h"
 
 #include "render/passes/Canvas.h"
+#include "script/Binding.h"
 #include "script/Events.h"
 
 #include <sol/sol.hpp>
@@ -23,38 +24,37 @@
 namespace BulletEngine {
 
 // fwd
-namespace interface { class Editor; }
+namespace scene { class SceneController; }
 
 namespace ecs {
 namespace systems {
 
 class PhysicsSystem;
 
-// runs lua of scripted entities
 class ScriptSystem {
 public:
-    ScriptSystem(PhysicsSystem& physics, interface::Editor& editor);
+    ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes);
 
     // world
-    void observe(World& world);             // onDestroy needs components still standing
+    void observe(World& world);     // onDestroy before components removed
 
     // play
-    void start(World& world);               // compiles what world holds
-    void stop();                            // instances go
+    void start(World& world);
+    void stop();
 
-    // frame, one per phase
-    void update(World& world, float dt);        // compiles entities spawned since last frame, then onUpdate
-    void fixedUpdate(World& world, float dt);   // in step with physics, where forces belong
-    void lateUpdate(World& world, float dt);    // after everything moved, where followers belong
+    void prepare(World& world);
+    void update(World& world, float dt);
+    void fixedUpdate(World& world, float dt);
+    void lateUpdate(World& world, float dt);
 
-    void deliver(World& world, const std::vector<ContactEvent>& events);                 // what simulation ran into, told to entities involved
+    void deliver(World& world, const std::vector<ContactEvent>& events);
 
-    void drawCanvas(ecs::Entity entity, BulletRender::render::Canvas& canvas);           // one entity draws its interface, caller decides who and in what order
+    void drawCanvas(ecs::Entity entity, BulletRender::render::Canvas& canvas);
 
 private:
     // types
 
-    // what script may define, lua knows each as "on" and this name, so renaming breaks scripts
+    // lua name = "on" + enum name, rename breaks scripts
     enum class Callback : uint8_t {
         Start,
         Update,
@@ -70,7 +70,6 @@ private:
 
     static constexpr size_t CALLBACK_COUNT = std::meta::enumerators_of(^^Callback).size();
 
-    // lua name of every callback, built from enum so both cannot drift apart
     static constexpr std::array<const char*, CALLBACK_COUNT> CALLBACK_NAMES = []consteval {
         std::array<const char*, CALLBACK_COUNT> names{};
         size_t at = 0;
@@ -83,30 +82,30 @@ private:
         return names;
     }();
 
-    // one entity, own copy of script globals
     struct Instance {
         sol::environment environment;
         sol::protected_function callbacks[CALLBACK_COUNT];
     };
 
     // machine
-    void bind();                                        // what every script sees
-    void attach(World& world, Entity entity);           // compiles one, skips one already compiled
+    void bind();
+    void attach(World& world, Entity entity);
 
     // calls
-    void dispatch(World& world, Callback callback, float dt);       // one callback on every live instance
+    void dispatch(World& world, Callback callback, float dt);
     void call(Instance& instance, Callback callback, float dt = 0.0f);
 
-    void callContact(Instance& instance, Callback callback, const ContactEvent& event);  // contact callbacks take what was hit, not how long frame was
+    void callContact(Instance& instance, Callback callback, const ContactEvent& event);
 
     void report(Instance& instance, Callback callback, const sol::protected_function_result& result);
 
     PhysicsSystem& m_physics;
-    interface::Editor& m_editor;
+    scene::SceneController& m_scenes;
+    script::CanvasAssets m_canvasAssets;
     sol::state m_lua;
     std::unordered_map<Entity, Instance> m_instances;
-    std::unordered_set<Entity> m_broken;    // did not compile, left alone until play restarts
-    script::EventBus m_events;              // what scripts say to each other
+    std::unordered_set<Entity> m_broken;    // failed to compile, skipped until restart
+    script::EventBus m_events;
     bool m_running = false;
 };
 

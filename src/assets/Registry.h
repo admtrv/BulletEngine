@@ -22,7 +22,12 @@ class Registry {
 public:
     static Registry& instance();
 
-    // prepare runs on worker, finish needs graphics context so it runs on main thread
+    enum class Mode {
+        Sync,
+        Async     // handle filled later
+    };
+
+    // prepare on worker, finish on main thread with gl context
     template<class T>
     using Prepare = std::function<std::any(const std::string&)>;
 
@@ -30,24 +35,26 @@ public:
     using Finish = std::function<std::shared_ptr<T>(std::any&)>;
 
     template<class T>
-    void setLoader(std::function<std::shared_ptr<T>(const std::string&)> loader)
+    void setLoader(std::function<std::shared_ptr<T>(const std::string&)> loader, Mode mode)
     {
-        setLoader<T>([loader](const std::string& key) { return std::any(loader(key)); },
-                     [](std::any& ready) { return std::any_cast<std::shared_ptr<T>>(ready); });
+        setLoader<T>([](const std::string& key) { return std::any(key); },
+                     [loader = std::move(loader)](std::any& key) { return loader(std::any_cast<const std::string&>(key)); },
+                     mode);
     }
 
     template<class T>
-    void setLoader(Prepare<T> prepare, Finish<T> finish)
+    void setLoader(Prepare<T> prepare, Finish<T> finish, Mode mode = Mode::Async)
     {
         Steps steps;
 
+        steps.mode = mode;
         steps.prepare = std::move(prepare);
         steps.finish = [finish = std::move(finish)](std::any& ready) -> std::shared_ptr<void> { return finish(ready); };
 
         m_loaders[std::type_index(typeid(T))] = std::move(steps);
     }
 
-    // handle comes back at once, empty until read is through
+    // handle empty until loaded
     template<class T>
     Handle<T> load(const std::string& key)
     {
@@ -74,9 +81,19 @@ public:
             return Handle<T>(key, slot);
         }
 
-        // slot is watched rather than held, so dropping every handle drops work too
+        if (steps->mode == Mode::Sync)
+        {
+            std::any ready = steps->prepare(key);
+
+            slot->asset = std::static_pointer_cast<T>(steps->finish(ready));
+            slot->state = slot->asset ? State::Ready : State::Failed;
+
+            return Handle<T>(key, slot);
+        }
+
+        // weak slot, work dropped with last handle
         app::TaskExecutor::instance().run(
-            [prepare = steps->prepare, source = m_resolve ? m_resolve(key) : key]() { return prepare(source); },
+            [prepare = steps->prepare, key]() { return prepare(key); },
             [finish = steps->finish, watched = std::weak_ptr<Slot<T>>(slot)](std::any ready) {
                 const std::shared_ptr<Slot<T>> slot = watched.lock();
 
@@ -92,13 +109,10 @@ public:
         return Handle<T>(key, slot);
     }
 
-    // key to path, resolved here so no worker reaches into project
-    void setResolver(std::function<std::string(const std::string&)> resolve) { m_resolve = std::move(resolve); }
-
     void forget(const std::string& key);    // next load reads file again
     void clear();
 
-    // cache drops what nothing holds, so caller keeps this while rebuilding what held it
+    // keeps cache alive during world rebuild
     using Retained = std::vector<std::shared_ptr<void>>;
     Retained retainAll() const;
 
@@ -114,6 +128,7 @@ private:
     struct Steps {
         std::function<std::any(const std::string&)> prepare;
         std::function<std::shared_ptr<void>(std::any&)> finish;
+        Mode mode = Mode::Async;
     };
 
     const Steps* loaderOf(std::type_index type) const;
@@ -121,7 +136,6 @@ private:
     std::shared_ptr<void> find(std::type_index type, const std::string& key) const;
     void remember(std::type_index type, const std::string& key, std::shared_ptr<void> slot);
 
-    std::function<std::string(const std::string&)> m_resolve;
     std::unordered_map<std::type_index, Steps> m_loaders;
     std::unordered_map<std::type_index, std::unordered_map<std::string, std::weak_ptr<void>>> m_slots;
 };

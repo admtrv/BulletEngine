@@ -25,8 +25,8 @@ namespace interface {
 constexpr float DRAG_SPEED_DEFAULT = 0.05f;
 constexpr float DRAG_SPEED_ROTATION = 0.5f;
 constexpr float DRAG_LIMIT = 10000.0f;
-constexpr int MASK_BITS = 32;                   // layers physics carries, one per bit
-constexpr size_t AXIS_COUNT = 3;                // fields axes row claims
+constexpr int MASK_BITS = 32;     // physics layers
+constexpr size_t AXIS_COUNT = 3;
 
 void Editor::drawInspector()
 {
@@ -73,7 +73,7 @@ void Editor::drawInspector()
 
         const bool open = ImGui::CollapsingHeader(type->getLabel().c_str(), ImGuiTreeNodeFlags_DefaultOpen);
 
-        // menu opens over header, and components share field names
+        // unique id, field names repeat
         ImGui::PushID(type);
 
         BulletRender::interface::contextMenu("component", [&]() {
@@ -87,7 +87,6 @@ void Editor::drawInspector()
 
         ImGui::PopID();
 
-        // body carries pose, either side has to reach it
         if (edited && dynamic_cast<const ecs::TransformComponent*>(component.get()))
         {
             syncBody(m_selection);
@@ -101,7 +100,6 @@ void Editor::drawInspector()
     ImGui::End();
 }
 
-// every component type known to registry
 void Editor::drawAddMenu()
 {
     const reflect::Type* base = reflect::Registry::instance().find<ecs::Component>();
@@ -133,7 +131,6 @@ void Editor::drawAddMenu()
             continue;
         }
 
-        // type already there scrolls into view instead of being added twice
         if (m_world.has(m_selection, type->getIndex()))
         {
             m_focusComponent = type;
@@ -157,7 +154,7 @@ void Editor::removeComponent(ecs::Entity entity, std::type_index type)
     m_pendingRemove.push_back({entity, type});
 }
 
-// physics owns pose of body, edit must reach it
+// pose owned by physics, push edit
 void Editor::syncBody(ecs::Entity entity)
 {
     auto* transform = m_world.get<ecs::TransformComponent>(entity);
@@ -174,7 +171,7 @@ void Editor::syncBody(ecs::Entity entity)
     rigidBody->body.setPosition({position.x, position.y, position.z});
     rigidBody->body.setOrientation({rotation.w, rotation.x, rotation.y, rotation.z});
 
-    // shape follows the body, keeping whatever offset of its own it was given
+    // shape follows body, keeps own offset
     auto* collider = m_world.get<ecs::ColliderComponent>(entity);
 
     if (!collider || !collider->collider)
@@ -184,7 +181,6 @@ void Editor::syncBody(ecs::Entity entity)
 
     collider->collider->place(rigidBody->body.getPosition(), rigidBody->body.getOrientation());
 
-    // shape with no facing keeps neither turn nor size
     if (!collider->collider->isOrientable())
     {
         rigidBody->body.setOrientation({});
@@ -194,7 +190,6 @@ void Editor::syncBody(ecs::Entity entity)
     }
 }
 
-// shape edited by hand is put back where whatever carries it says it belongs
 void Editor::syncCollider(ecs::Entity entity)
 {
     auto* collider = m_world.get<ecs::ColliderComponent>(entity);
@@ -211,7 +206,6 @@ void Editor::syncCollider(ecs::Entity entity)
     collider->collider->place({position.x, position.y, position.z}, {rotation.w, rotation.x, rotation.y, rotation.z});
 }
 
-// one value of any supported type
 bool Editor::drawValue(const reflect::Field& field, void* instance, const char* name)
 {
     const reflect::Value value = field.get(instance);
@@ -264,7 +258,6 @@ bool Editor::drawValue(const reflect::Field& field, void* instance, const char* 
                 break;
             }
 
-            // field naming no range holds whatever fits
             const reflect::Range* range = field.metadata<reflect::Range>();
 
             const int intMin = range ? int(range->min) : -int(DRAG_LIMIT);
@@ -291,10 +284,8 @@ bool Editor::drawValue(const reflect::Field& field, void* instance, const char* 
 
             if (field.has<reflect::Asset>())
             {
-                // state types path, it never mirrors key preset carries
                 BulletRender::interface::AssetFieldState& slot = m_assetPaths[field.getName()];
 
-                // assets live under project, no sense starting anywhere else
                 if (slot.browser.root[0] == '\0')
                 {
                     std::snprintf(slot.browser.root, sizeof(slot.browser.root), "%s",
@@ -312,7 +303,7 @@ bool Editor::drawValue(const reflect::Field& field, void* instance, const char* 
                     case BulletRender::interface::AssetAction::Load:
                         field.set(instance, std::string(slot.path));
 
-                        // key only sticks when asset behind it loaded
+                        // key kept only if asset loaded
                         slot.error = field.get(instance).get<std::string>() == slot.path
                             ? std::string{}
                             : "failed to load " + std::string(slot.path);
@@ -337,7 +328,7 @@ bool Editor::drawValue(const reflect::Field& field, void* instance, const char* 
         }
         case reflect::ValueType::Quat:
         {
-            // quaternion edits as euler degrees
+            // quaternion <-> euler degrees
             glm::vec3 angles = glm::degrees(glm::eulerAngles(value.get<glm::quat>()));
 
             if (BulletRender::interface::dragVector3(name, angles, DRAG_SPEED_ROTATION, -360.0f, 360.0f, "%.1f"))
@@ -395,7 +386,6 @@ bool Editor::drawValue(const reflect::Field& field, void* instance, const char* 
     return changed;
 }
 
-// every scalar type declares, keyed by name
 void Editor::collectValues(const reflect::Type& type, const void* instance, ValueMap& out) const
 {
     for (const reflect::Field* field : type.getAllFields())
@@ -447,7 +437,6 @@ void Editor::applyValues(const reflect::Type& type, void* instance, const ValueM
     }
 }
 
-// picks concrete type polymorphic field holds
 bool Editor::drawObjectType(const reflect::Field& field, void* instance, const reflect::Type* current)
 {
     const reflect::Type* base = field.getBaseType();
@@ -463,7 +452,6 @@ bool Editor::drawObjectType(const reflect::Field& field, void* instance, const r
     std::vector<const char*> names;
     names.reserve(options.size());
 
-    // nothing chosen yet, so row starts empty rather than on first type
     int selected = -1;
 
     for (size_t i = 0; i < options.size(); i++)
@@ -488,7 +476,7 @@ bool Editor::drawObjectType(const reflect::Field& field, void* instance, const r
         return false;
     }
 
-    // physics holds raw pointer, old object leaves world first
+    // physics holds raw pointer, detach first
     m_physics.detach(m_world, m_selection);
     field.build(instance, *options[selected]);
 
@@ -512,7 +500,6 @@ bool Editor::drawField(const reflect::Field& field, void* instance, const char* 
         const reflect::Type* nested = nullptr;
         void* object = field.resolve(instance, &nested);
 
-        // empty field cannot be built into, only reported
         if (!object && !field.isBuildable())
         {
             BulletRender::interface::statRow(name, "None");
@@ -521,7 +508,6 @@ bool Editor::drawField(const reflect::Field& field, void* instance, const char* 
 
         bool changed = false;
 
-        // inline object draws no type row of its own
         if (!field.has<reflect::Inline>() && drawObjectType(field, instance, object ? nested : nullptr))
         {
             changed = true;
@@ -530,10 +516,9 @@ bool Editor::drawField(const reflect::Field& field, void* instance, const char* 
 
         if (nested && object)
         {
-            // two nested objects of one component may carry the same field names
+            // unique id, nested field names repeat
             ImGui::PushID(name);
 
-            // buildable object splits itself, plain one sits under its label
             if (field.isBuildable())
             {
                 changed |= drawFields(*nested, object, true);
@@ -564,11 +549,10 @@ bool Editor::drawField(const reflect::Field& field, void* instance, const char* 
     return drawValue(field, instance, name);
 }
 
-// fields arrive either as values or as pointers, one walk serves both
 static const reflect::Field* at(const reflect::Field* fields, size_t index) { return fields + index; }
 static const reflect::Field* at(const reflect::Field* const* fields, size_t index) { return fields[index]; }
 
-// three bool fields first one claims, drawn as one x y z row
+// three bools -> one xyz row
 bool Editor::drawAxes(const reflect::Field* const axes[AXIS_COUNT], void* instance)
 {
     bool axis[AXIS_COUNT] = {};
@@ -602,7 +586,6 @@ bool Editor::drawRange(F fields, size_t count, void* instance, const char* first
     {
         const reflect::Field* field = at(fields, i);
 
-        // claimed triple leaves only its own row behind, broken one falls back to plain fields
         if (field->has<reflect::Axes>() && i + AXIS_COUNT <= count)
         {
             const reflect::Field* axes[AXIS_COUNT];
@@ -617,7 +600,6 @@ bool Editor::drawRange(F fields, size_t count, void* instance, const char* first
             continue;
         }
 
-        // inline object hands its name to first field
         changed |= drawField(*field, instance, i == 0 ? first : nullptr);
     }
 
@@ -632,14 +614,12 @@ bool Editor::drawFields(const reflect::Type& type, void* instance, bool splitOwn
         return drawRange(fields.data(), fields.size(), instance, first);
     }
 
-    // what only this type has belongs to row above, indented under it
     const std::vector<reflect::Field>& own = type.getFields();
 
     ImGui::Indent();
     bool changed = drawRange(own.data(), own.size(), instance);
     ImGui::Unindent();
 
-    // what base declares describes component itself, back on its level
     if (const reflect::Type* base = type.getBase())
     {
         changed |= drawFields(*base, instance);

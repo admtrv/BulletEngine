@@ -6,15 +6,14 @@
 
 #include "assets/Loaders.h"
 #include "assets/Registry.h"
-#include "project/Project.h"
+#include "files/FileSystem.h"
 #include "scene/Serializer.h"
 
 #include "render/textures/CubeMapLoader.h"
 
+#include <array>
 #include <filesystem>
 #include <utility>
-
-#include <array>
 
 #include "collision/collider/BoxCollider.h"
 #include "collision/collider/CylinderCollider.h"
@@ -24,14 +23,14 @@
 using namespace BulletEngine::ecs;
 using namespace BulletPhysics::collision;
 using namespace BulletPhysics::collision::collider;
-// scene namespace is left out, its Mesh is gpu geometry rather than what entity shows
+// no using for scene, Mesh name clash
 using BulletRender::scene::Light;
 using BulletRender::scene::AmbientLight;
 using BulletRender::scene::DirectionalLight;
 using BulletRender::scene::PointLight;
 using BulletRender::scene::SpotLight;
 
-// empty key clears slot, key that fails to load leaves what is there
+// empty key clears, failed key keeps old
 template<class T>
 static bool reload(BulletEngine::assets::Handle<T>& handle, const std::string& key)
 {
@@ -67,7 +66,7 @@ void EnvironmentComponent::setFaceKey(int face, const std::string& key)
 {
     reload(m_facePixels[face], key);
 
-    m_faces.reset();    // no longer stands for what faces say
+    m_faces.reset();
 }
 
 std::shared_ptr<BulletRender::render::CubeMap> EnvironmentComponent::buildFaces() const
@@ -87,7 +86,6 @@ std::shared_ptr<BulletRender::render::CubeMap> EnvironmentComponent::buildFaces(
     return BulletRender::render::CubeMapLoader::uploadFaces(pictures);
 }
 
-// sky covers whole view, so what lies under it is seen only until it arrives
 glm::vec3 EnvironmentComponent::getClearColor() const
 {
     return isSkybox() && getSkybox() ? glm::vec3(0.0f) : m_color;
@@ -128,11 +126,13 @@ BulletRender::render::TextureSlot MaterialSlot::get() const
     return slot;
 }
 
-// only what the file names is taken, an empty entry leaves its slot as it stands
-void Material::importFrom(const std::string& mtlPath)
+// empty entry keeps slot
+void Material::importFrom(const std::string& modelKey)
 {
-    const project::Project& project = project::Project::instance();
-    const std::vector<BulletRender::render::MaterialImport> imported = BulletRender::render::readMtl(mtlPath);
+    const std::string folder = std::filesystem::path(modelKey).parent_path().generic_string();
+    const std::string text = files::FileSystem::instance().readText(assets::materialKey(modelKey)).value_or("");
+
+    const std::vector<BulletRender::render::MaterialImport> imported = BulletRender::render::decodeMtl(text, folder);
 
     if (imported.empty())
     {
@@ -155,15 +155,13 @@ void Material::importFrom(const std::string& mtlPath)
 
     for (const auto& [slot, path] : slots)
     {
-        // file naming no texture says nothing about slot, it does not empty it
         if (!path->empty())
         {
-            slot->setTextureKey(project.getKey(*path));
+            slot->setTextureKey(*path);
         }
     }
 }
 
-// what the component holds, handed over as the renderer reads it
 void Material::fill(BulletRender::render::Material& material) const
 {
     material.shading = shading;
@@ -194,22 +192,19 @@ void Mesh::setModelKey(const std::string& key)
         return;
     }
 
-    // wavefront keeps the look beside the shape, taken once so the fields below hold it all
-    std::filesystem::path path = project::Project::instance().getPath(key);
-
-    if (path.extension() == ".obj")
+    // material from .mtl, taken once
+    if (key.ends_with(".obj"))
     {
-        material.importFrom(path.replace_extension(".mtl").string());
+        material.importFrom(key);
     }
 }
 
 Sprite::Sprite()
 {
-    // flat picture carries own shading, and holes in it are point of it
     material.shading = BulletRender::render::Shading::Unlit;
     material.settings.alphaMode = BulletRender::render::AlphaMode::Blend;
 
-    // quad carries model uv, a picture read over it hangs upside down without this
+    // flip v, quad carries model uv
     material.diffuse.texture.setFlippedV(true);
 
     setShape(int(Shape::Quad));
@@ -240,7 +235,7 @@ void Sprite::setFrame(int frame)
 {
     const int count = m_frames.x * m_frames.y;
 
-    // reading runs along the sheet, so counting past its end wraps to the start
+    // wrap past last frame
     m_frame = count > 0 ? ((frame % count) + count) % count : 0;
 }
 
@@ -270,13 +265,13 @@ glm::vec2 Sprite::getFrameOffset() const
         return glm::vec2(0.0f);
     }
 
-    // sheet is read left to right, top down, while the flipped uv climbs from the bottom
+    // frames left to right, top down, v flipped
     const glm::ivec2 cell{m_frame % m_frames.x, m_frames.y - 1 - m_frame / m_frames.x};
 
     return glm::vec2(cell) * getFrameScale();
 }
 
-// called every frame, so rebuilds nothing until what it is cut from moves
+// every frame, rebuild only on change
 void Sprite::fitFrame()
 {
     const glm::vec2 frame = getFrameSize();
@@ -289,21 +284,21 @@ void Sprite::fitFrame()
     m_fitted = frame;
     m_fittedShape = m_shapeType;
 
-    // circle stays round whatever picture is, only quad takes its proportions
+    // circle ignores picture proportions
     if (m_shapeType == Shape::Circle)
     {
         m_shape = assets::Registry::instance().load<BulletRender::scene::Model>(assets::CIRCLE_KEY);
         return;
     }
 
-    // square keeps shape valid while picture is not there
+    // square until picture loaded
     if (frame.x <= 0.0f || frame.y <= 0.0f)
     {
         m_shape = assets::Registry::instance().load<BulletRender::scene::Model>(assets::QUAD_KEY);
         return;
     }
 
-    // longer side stays one unit, so sprite takes room square one would
+    // longer side is one unit
     const float longest = std::max(frame.x, frame.y);
 
     m_shape = assets::Registry::instance().load<BulletRender::scene::Model>(assets::quadKey(frame / longest));

@@ -19,31 +19,28 @@ namespace ecs { class World; }
 
 namespace app {
 
-// frame timing passed to hooks
 struct FrameContext {
     ecs::World* world = nullptr;
 
-    float deltaTime = 0.0f;         // real time since last frame
-    float fixedDeltaTime = 0.0f;    // length of one fixed step
+    float deltaTime = 0.0f;     // since last frame
+    float fixedDeltaTime = 0.0f;
     float alpha = 0.0f;             // 0..1 towards next fixed step
     uint64_t frame = 0;
 };
 
 using HookFn = std::function<void(const FrameContext&)>;
 
-// handle to registered hook
 using HookId = uint32_t;
 inline constexpr HookId INVALID_HOOK = 0;
 
 inline constexpr int DEFAULT_ORDER = 0;
 
-// per-phase hook lists
 class Scheduler {
 public:
     Scheduler() = default;
 
     // registration
-    HookId add(Phase phase, HookFn fn, int order = DEFAULT_ORDER, std::string name = {});   // lower order runs first
+    HookId add(Phase phase, HookFn fn, int order = DEFAULT_ORDER, std::string name = {});   // lower order first
     void remove(HookId id);
 
     void clear(Phase phase);
@@ -61,7 +58,7 @@ private:
     struct Hook {
         HookId id = INVALID_HOOK;
         int order = DEFAULT_ORDER;
-        uint32_t sequence = 0;      // breaks order ties
+        uint32_t sequence = 0;     // tie break
         bool enabled = true;
         std::string name;
         HookFn fn;
@@ -80,7 +77,7 @@ private:
     HookId m_nextId = 1;
     uint32_t m_nextSequence = 0;
 
-    // deferred removal while phase runs
+    // deferred removal mid run
     bool m_running = false;
     std::vector<HookId> m_pendingRemoval;
 };

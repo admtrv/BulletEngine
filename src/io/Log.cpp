@@ -9,7 +9,7 @@
 namespace BulletEngine {
 namespace io {
 
-constexpr size_t MAX_TEXT = 64 * 1024;      // oldest lines go once journal is full
+constexpr size_t MAX_TEXT = 64 * 1024;     // oldest lines dropped first
 
 Log::Sink::Sink(std::ostream& stream) : m_stream(stream)
 {
@@ -42,7 +42,7 @@ void Log::Sink::write(const char* data, std::streamsize count)
 {
     m_origin->sputn(data, count);
 
-    // crash must not take tail of log with it
+    // flush, keeps tail on crash
     m_origin->pubsync();
 
     Log::instance().append({data, static_cast<size_t>(count)});
@@ -113,7 +113,7 @@ void Log::trim()
         return;
     }
 
-    // cut on line boundary, half line would read as garbage
+    // cut on line boundary
     const size_t excess = m_text.size() - MAX_TEXT;
     const size_t line = m_text.find('\n', excess);
 

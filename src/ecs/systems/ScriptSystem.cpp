@@ -5,11 +5,13 @@
 #include "ScriptSystem.h"
 
 #include "ecs/Components.h"
+#include "files/FileSystem.h"
 #include "script/Api.h"
-#include "project/Project.h"
 #include "script/Binding.h"
 
+#include <algorithm>
 #include <iostream>
+#include <optional>
 
 namespace BulletEngine {
 namespace ecs {
@@ -17,8 +19,8 @@ namespace systems {
 
 // machine
 
-ScriptSystem::ScriptSystem(PhysicsSystem& physics, interface::Editor& editor)
-    : m_physics(physics), m_editor(editor)
+ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes)
+    : m_physics(physics), m_scenes(scenes)
 {
     m_lua.open_libraries(sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table, sol::lib::package);
     bind();
@@ -26,11 +28,26 @@ ScriptSystem::ScriptSystem(PhysicsSystem& physics, interface::Editor& editor)
 
 void ScriptSystem::bind()
 {
+    // modules by project key, package has no disk paths
+    m_lua["package"]["searchers"] = m_lua.create_table_with(1, [this](const std::string& name) -> sol::object {
+        std::string key = name;
+        std::replace(key.begin(), key.end(), '.', '/');
+
+        for (const char* suffix : {".lua", "/init.lua"})
+        {
+            if (const std::optional<std::string> source = files::FileSystem::instance().readText(key + suffix))
+            {
+                return m_lua.load(*source, key + suffix);
+            }
+        }
+
+        return sol::make_object(m_lua, "\n\tno module " + key);
+    });
+
     script::bindTypes(m_lua);
-    script::bindCanvas(m_lua);
+    script::bindCanvas(m_lua, m_canvasAssets);
     script::bindAssets(m_lua);
 
-    // print reaches editor console, streams mirrored there
     m_lua.set_function("print", [](sol::variadic_args args) {
         std::string line;
 
@@ -58,7 +75,7 @@ void ScriptSystem::attach(World& world, Entity entity)
         return;
     }
 
-    // own environment, so entities sharing file keep own state
+    // own environment, state per entity
     sol::environment environment(m_lua, sol::create, m_lua.globals());
 
     const sol::protected_function_result result =
@@ -69,7 +86,7 @@ void ScriptSystem::attach(World& world, Entity entity)
         std::cerr << "script failed: " << component->getScriptKey()
                   << " (" << result.get<sol::error>().what() << ")\n";
 
-        // compiling it again every frame would flood console
+        // skip, else error every frame
         m_broken.insert(entity);
         return;
     }
@@ -81,7 +98,7 @@ void ScriptSystem::attach(World& world, Entity entity)
     script::installEvents(environment, m_events, entity);
     script::installPhysics(environment, world, entity, m_physics);
     script::installWorld(environment, world);
-    script::installScene(environment, m_editor);
+    script::installScene(environment, m_scenes);
 
     Instance instance{environment, {}};
 
@@ -106,7 +123,7 @@ void ScriptSystem::observe(World& world)
             return;
         }
 
-        // components are still there, script may read them one last time
+        // before components removed
         call(it->second, Callback::Destroy);
 
         m_events.forget(entity);
@@ -125,11 +142,7 @@ void ScriptSystem::start(World& world)
 
     m_running = true;
 
-    // scripts reach each other by key, the same way anything else in a project is named
-    const std::string root = project::Project::instance().getRoot();
-    m_lua["package"]["path"] = root + "/?.lua;" + root + "/?/init.lua";
-
-    // onStart may spawn, which would grow list being walked
+    // copy, onStart may spawn
     const std::vector<Entity> entities = world.getEntities();
 
     for (Entity entity : entities)
@@ -140,7 +153,6 @@ void ScriptSystem::start(World& world)
 
 void ScriptSystem::stop()
 {
-    // whatever world listener did not take, ends here
     for (auto& [entity, instance] : m_instances)
     {
         call(instance, Callback::Destroy);
@@ -151,25 +163,29 @@ void ScriptSystem::stop()
     m_broken.clear();
 
     m_events.clear();
-    script::releaseCanvasAssets();
+    m_canvasAssets = {};
 }
 
 // frame
 
-void ScriptSystem::update(World& world, float dt)
+void ScriptSystem::prepare(World& world)
 {
-    // entities spawned since last frame get script here, dispatch checks rest
-    if (m_running)
+    if (!m_running)
     {
-        // script may spawn while this walks, so list is taken by value
-        const std::vector<Entity> entities = world.getEntities();
-
-        for (Entity entity : entities)
-        {
-            attach(world, entity);
-        }
+        return;
     }
 
+    // copy, script may spawn
+    const std::vector<Entity> entities = world.getEntities();
+
+    for (Entity entity : entities)
+    {
+        attach(world, entity);
+    }
+}
+
+void ScriptSystem::update(World& world, float dt)
+{
     dispatch(world, Callback::Update, dt);
 }
 
@@ -194,7 +210,6 @@ void ScriptSystem::deliver(World& world, const std::vector<ContactEvent>& events
     {
         const auto it = m_instances.find(event.self);
 
-        // most contacts happen between entities that carry no script
         if (it == m_instances.end() || !world.isAlive(event.self))
         {
             continue;
@@ -219,7 +234,6 @@ void ScriptSystem::drawCanvas(Entity entity, BulletRender::render::Canvas& canva
 
     const auto it = m_instances.find(entity);
 
-    // canvas without script has nothing to draw on it
     if (it == m_instances.end())
     {
         return;
@@ -247,7 +261,7 @@ void ScriptSystem::dispatch(World& world, Callback callback, float dt)
 
     for (auto& [entity, instance] : m_instances)
     {
-        // script may destroy entity mid frame, instance waits for flush
+        // script may destroy entity, instance waits for flush
         if (world.isAlive(entity))
         {
             call(instance, callback, dt);
@@ -255,7 +269,7 @@ void ScriptSystem::dispatch(World& world, Callback callback, float dt)
     }
 }
 
-// callback that throws is dropped, otherwise it fails again every frame
+// drop, else error every frame
 void ScriptSystem::report(Instance& instance, Callback callback, const sol::protected_function_result& result)
 {
     if (result.valid())
@@ -290,7 +304,6 @@ void ScriptSystem::call(Instance& instance, Callback callback, float dt)
         return;
     }
 
-    // per frame callbacks take time, start and destroy take nothing
     const bool timed = callback != Callback::Start && callback != Callback::Destroy;
 
     report(instance, callback, timed ? function(dt) : function());

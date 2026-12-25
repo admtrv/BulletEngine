@@ -30,7 +30,7 @@ void CanvasSystem::draw(World& world, BulletRender::render::Canvas& canvas)
         }
     }
 
-    // stable, so entities sharing order keep sequence world gave them
+    // stable, equal order keeps world sequence
     std::stable_sort(drawn.begin(), drawn.end(), [](const auto& left, const auto& right) {
         return left.first < right.first;
     });

@@ -15,7 +15,6 @@
 namespace BulletEngine {
 namespace reflect {
 
-// kind of value
 enum class ValueType : uint8_t {
     Bool,
     Int,
@@ -27,7 +26,6 @@ enum class ValueType : uint8_t {
     Quat
 };
 
-// tagged value carried between fields and readers
 class Value {
 public:
     Value() = default;
@@ -50,7 +48,7 @@ public:
     template<class T>
     bool is() const { return std::holds_alternative<T>(m_data); }
 
-    // falls back when tag does not match
+    // fallback on tag mismatch
     template<class T>
     T get(const T& fallback = T{}) const
     {
@@ -61,7 +59,7 @@ public:
 private:
     using Storage = std::variant<bool, int, float, std::string, glm::vec2, glm::vec3, glm::vec4, glm::quat>;
 
-    // alternative order mirrors ValueType
+    // same order as ValueType
     static_assert(std::variant_size_v<Storage> == std::meta::enumerators_of(^^ValueType).size());
     static_assert(std::is_same_v<std::variant_alternative_t<static_cast<size_t>(ValueType::Bool), Storage>, bool>);
     static_assert(std::is_same_v<std::variant_alternative_t<static_cast<size_t>(ValueType::Quat), Storage>, glm::quat>);

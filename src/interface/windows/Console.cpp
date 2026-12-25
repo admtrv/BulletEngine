@@ -23,7 +23,7 @@ void Editor::drawConsole()
 
     ImGui::Begin(CONSOLE_PANEL, &m_showConsole);
 
-    // journal is copied only when it moved, field reads it every frame
+    // copy only on change
     const uint32_t revision = io::Log::instance().getRevision();
 
     if (m_consoleRevision != revision)
@@ -36,12 +36,14 @@ void Editor::drawConsole()
 
     ImGui::BeginChild("lines", {0.0f, 0.0f}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
 
-    // field holds whole text, so child scrolls instead of it and text stays selectable
-    const ImVec2 text = ImGui::CalcTextSize(m_consoleText.c_str());
-    const ImVec2 padding = ImGui::GetStyle().FramePadding;
+    // child scrolls, field keeps text selectable
+    const float lines = static_cast<float>(std::count(m_consoleText.begin(), m_consoleText.end(), '\n') + 1);
 
-    const ImVec2 size{std::max(text.x + padding.x * 2.0f, ImGui::GetContentRegionAvail().x),
-                      std::max(text.y + padding.y * 2.0f, ImGui::GetContentRegionAvail().y)};
+    const ImVec2 text{ImGui::CalcTextSize(m_consoleText.c_str()).x, lines * ImGui::GetFontSize()};
+    const ImVec2 padding = ImGui::GetStyle().FramePadding;
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+
+    const ImVec2 size{std::max(text.x + padding.x * 2.0f, avail.x), std::max(text.y + padding.y * 2.0f, avail.y)};
 
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
 

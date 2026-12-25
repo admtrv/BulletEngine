@@ -12,13 +12,13 @@ namespace BulletEngine {
 namespace assets {
 
 enum class State {
-    Empty,      // handle names nothing
+    Empty,
     Loading,
     Ready,
-    Failed      // key names nothing, or what it names could not be read
+    Failed     // missing or broken file
 };
 
-// shared, so every handle of one key sees asset arrive
+// shared by handles of one key
 template<class T>
 struct Slot {
     std::shared_ptr<T> asset;
@@ -31,7 +31,7 @@ public:
     Handle() = default;
     explicit Handle(std::string key, std::shared_ptr<Slot<T>> slot) : m_key(std::move(key)), m_slot(std::move(slot)) {}
 
-    const std::string& getKey() const { return m_key; }      // what scene file holds
+    const std::string& getKey() const { return m_key; }
 
     // access
     T* get() const { return m_slot ? m_slot->asset.get() : nullptr; }

@@ -43,13 +43,13 @@ Entity PickSystem::pick(World& world, const BulletRender::scene::Camera& camera,
 
 BulletPhysics::collision::Ray PickSystem::rayThroughCursor(const BulletRender::scene::Camera& camera, const glm::vec2& cursor, const glm::vec2& viewport)
 {
-    // cursor to clip space, y runs down screen and up in clip space
+    // cursor -> clip space, y flipped
     const float clipX = 2.0f * cursor.x / viewport.x - 1.0f;
     const float clipY = 1.0f - 2.0f * cursor.y / viewport.y;
 
     const glm::mat4 inverse = glm::inverse(camera.getProj(viewport.x / viewport.y) * camera.getView());
 
-    // unproject near and far ends of pixel, line between them is ray
+    // near and far points -> ray
     glm::vec4 near = inverse * glm::vec4(clipX, clipY, -1.0f, 1.0f);
     glm::vec4 far = inverse * glm::vec4(clipX, clipY, 1.0f, 1.0f);
 

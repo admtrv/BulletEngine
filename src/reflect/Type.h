@@ -18,16 +18,14 @@ namespace reflect {
 
 class Type;
 
-// camelCase name to a label the editor shows
+// camelCase -> label
 std::string toLabel(std::string_view name);
 
-// what a field holds
 enum class FieldKind : uint8_t {
     Value,
     Object
 };
 
-// named entry of a type
 class Field {
 public:
     // accessors
@@ -53,13 +51,12 @@ public:
     Field& setOptions(std::vector<std::string> options) { m_options = std::move(options); return *this; }
     bool isEnum() const { return !m_options.empty(); }
 
-    // asked before editor draws field
     using Condition = std::function<bool(const void*)>;
 
     Field& setCondition(Condition condition) { m_condition = std::move(condition); return *this; }
     bool isShown(const void* instance) const { return !m_condition || m_condition(instance); }
 
-    // metadata, whatever field was told about itself, never read here
+    // annotations
     template<class T>
     Field& metadata(T value)
     {
@@ -87,7 +84,7 @@ public:
     void* build(void* instance, const Type& type) const { return m_builder ? m_builder(instance, type) : nullptr; }
     bool isBuildable() const { return m_builder != nullptr; }
 
-    const Type* getBaseType() const { return m_baseType; }      // what the pointer is declared as
+    const Type* getBaseType() const { return m_baseType; }     // declared pointer type
     void setBaseType(const Type* type) { m_baseType = type; }
 
 private:
@@ -127,14 +124,14 @@ public:
     Field& getLastField() { return m_fields.back(); }
     std::vector<const Field*> getAllFields() const;     // own first, then inherited
     const Field* findField(std::string_view name) const;
-    Field& field(std::string_view name);                // what reflection already made, to say more about it
+    Field& field(std::string_view name);
 
     // construction
     void* create() const { return m_factory ? m_factory() : nullptr; }
     bool isCreatable() const { return m_factory != nullptr; }
     void setFactory(Factory factory) { m_factory = std::move(factory); }
 
-    // kept out of the editor, still saved to file
+    // hidden in editor, still saved
     bool isHidden() const { return m_hidden; }
     void setHidden(bool hidden) { m_hidden = hidden; }
 

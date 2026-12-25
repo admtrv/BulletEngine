@@ -15,18 +15,15 @@
 namespace BulletEngine {
 namespace script {
 
-// what scripts say to each other, by name rather than by reference
-//
-// sender does not know who listens, listener does not know who spoke, so
-// gameplay systems stay apart
+// named events between scripts
 class EventBus {
 public:
-    void listen(const std::string& name, ecs::Entity owner, sol::protected_function handler);  // handler stands until entity that made it goes
+    void listen(const std::string& name, ecs::Entity owner, sol::protected_function handler);  // until owner dies
 
-    void emit(const std::string& name, sol::variadic_args args);                         // handlers run before this returns, in order they subscribed
+    void emit(const std::string& name, sol::variadic_args args);     // synchronous, subscription order
 
-    void forget(ecs::Entity owner);     // entity died, its handlers go with it
-    void clear();                       // play stopped, nothing survives it
+    void forget(ecs::Entity owner);
+    void clear();
 
 private:
     struct Listener {
@@ -36,7 +33,7 @@ private:
 
     void drop(const std::string& name, size_t index);
 
-    int m_depth = 0;                                                                     // events already running, so handler emitting into itself is caught
+    int m_depth = 0;     // recursion guard
 
     std::unordered_map<std::string, std::vector<Listener>> m_listeners;
 };

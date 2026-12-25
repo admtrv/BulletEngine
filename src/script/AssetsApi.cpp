@@ -14,7 +14,7 @@
 namespace BulletEngine {
 namespace script {
 
-// global, so module a script requires reaches it too
+// global, visible to required modules
 void bindAssets(sol::state& lua)
 {
     sol::table table = lua.create_named_table("assets");

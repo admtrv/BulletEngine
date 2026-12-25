@@ -7,6 +7,7 @@
 #include "interface/elements/Fonts.h"
 #include "interface/elements/Theme.h"
 #include "assets/Registry.h"
+#include "build/Builder.h"
 #include "ecs/Components.h"
 #include "project/Project.h"
 #include "scene/Serializer.h"
@@ -26,10 +27,10 @@ namespace interface {
 constexpr const char* DOCK_ID = "EngineDockSpace";
 constexpr float SIDE_PANEL_FRACTION = 0.20f;
 constexpr float CONSOLE_PANEL_FRACTION = 0.25f;
-constexpr float VIEW_SPLIT_FRACTION = 0.5f;     // scene and game share middle
-constexpr float NAME_FIELD_CHARS = 12.0f;       // save as field width, in font sizes
+constexpr float VIEW_SPLIT_FRACTION = 0.5f;
+constexpr float NAME_FIELD_CHARS = 12.0f;     // in font sizes
 
-// where scene panel starts looking from
+// default scene view
 constexpr glm::vec3 EDITOR_CAMERA_POSITION{0.0f, 5.0f, 6.0f};
 constexpr float EDITOR_CAMERA_YAW = -90.0f;
 constexpr float EDITOR_CAMERA_PITCH = -35.0f;
@@ -37,8 +38,8 @@ constexpr float EDITOR_CAMERA_FOV = 60.0f;
 constexpr float EDITOR_CAMERA_SPEED = 3.0f;
 constexpr float EDITOR_CAMERA_NEAR = 0.1f;
 
-Editor::Editor(ecs::World& world, ecs::systems::PhysicsSystem& physics, ecs::systems::DebugDrawSystem& debugDraw)
-    : m_world(world), m_physics(physics), m_debugDraw(debugDraw),
+Editor::Editor(ecs::World& world, scene::SceneController& scenes, ecs::systems::PhysicsSystem& physics, ecs::systems::DebugDrawSystem& debugDraw)
+    : m_world(world), m_scenes(scenes), m_physics(physics), m_debugDraw(debugDraw),
       m_camera(std::make_unique<BulletRender::scene::FlyCamera>(EDITOR_CAMERA_POSITION, EDITOR_CAMERA_YAW, EDITOR_CAMERA_PITCH,
                                                                EDITOR_CAMERA_FOV, EDITOR_CAMERA_SPEED, EDITOR_CAMERA_NEAR, EDITOR_CAMERA_FAR)),
       m_flatCamera(std::make_unique<BulletRender::scene::PanCamera>()) {}
@@ -102,7 +103,6 @@ void Editor::drawDockSpace()
     ImGui::PopStyleVar(3);
 
     const ImGuiID dockId = ImGui::GetID(DOCK_ID);
-    // tabs carry their own close button
     const ImGuiDockNodeFlags dockFlags =
         ImGuiDockNodeFlags_PassthruCentralNode | static_cast<ImGuiDockNodeFlags>(ImGuiDockNodeFlags_NoCloseButton);
 
@@ -134,7 +134,6 @@ void Editor::buildLayout(unsigned dockId)
     ImGui::DockBuilderDockWindow(INSPECTOR_PANEL, right);
     ImGui::DockBuilderDockWindow(CONSOLE_PANEL, bottom);
     ImGui::DockBuilderDockWindow(EXPLORER_PANEL, bottom);
-    // two views split what is left, scene left and game right
     const ImGuiID game = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, VIEW_SPLIT_FRACTION, nullptr, &center);
 
     ImGui::DockBuilderDockWindow(SCENE_PANEL, center);
@@ -147,19 +146,18 @@ void Editor::openPanel(bool& shown, const char* name)
 {
     shown = true;
 
-    // panel opened just now has no window yet, focus waits until it does
+    // window created next frame, focus deferred
     m_focusPanel = name;
 }
 
-// key without extension, path is user's to choose
 std::string Editor::sceneName() const
 {
-    if (m_sceneKey.empty())
+    if (m_scenes.getKey().empty())
     {
         return SCENE_DEFAULT_NAME;
     }
 
-    return m_sceneKey.substr(0, m_sceneKey.size() - std::string_view(SCENE_EXTENSION).size());
+    return m_scenes.getKey().substr(0, m_scenes.getKey().size() - std::string_view(SCENE_EXTENSION).size());
 }
 
 void Editor::saveScene(const std::string& key)
@@ -170,7 +168,7 @@ void Editor::saveScene(const std::string& key)
         return;
     }
 
-    m_sceneKey = key;
+    m_scenes.setKey(key);
     project::Project::instance().rescan();
 }
 
@@ -195,7 +193,6 @@ void Editor::drawProjectMenu()
 
     if (ImGui::BeginMenu("Name"))
     {
-        // field opens on current name, ready to edit or keep
         if (ImGui::IsWindowAppearing())
         {
             std::snprintf(m_projectName, sizeof(m_projectName), "%s", settings.name.c_str());
@@ -214,15 +211,96 @@ void Editor::drawProjectMenu()
         ImGui::EndMenu();
     }
 
-    if (ImGui::BeginMenu("Mode"))
+    if (ImGui::BeginMenu("Game"))
     {
-        static const project::Mode MODES[] = {project::Mode::Mode2D, project::Mode::Mode3D};
-
-        for (project::Mode mode : MODES)
+        if (ImGui::BeginMenu("Mode"))
         {
-            if (ImGui::MenuItem(project::toString(mode), nullptr, mode == settings.mode))
+            static const project::Mode MODES[] = {project::Mode::Mode2D, project::Mode::Mode3D};
+
+            for (project::Mode mode : MODES)
             {
-                settings.mode = mode;
+                if (ImGui::MenuItem(project::toString(mode), nullptr, mode == settings.mode))
+                {
+                    settings.mode = mode;
+                    project.setSettings(settings);
+                }
+            }
+
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Start Scene"))
+        {
+            const std::vector<std::string> scenes = project.getKeys(SCENE_EXTENSION);
+
+            if (scenes.empty())
+            {
+                ImGui::TextDisabled("No scenes");
+            }
+
+            for (const std::string& key : scenes)
+            {
+                if (ImGui::MenuItem(key.c_str(), nullptr, key == settings.startScene))
+                {
+                    settings.startScene = key;
+                    project.setSettings(settings);
+                }
+            }
+
+            ImGui::EndMenu();
+        }
+
+        ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Window"))
+    {
+        if (ImGui::BeginMenu("Resolution"))
+        {
+            for (const project::Resolution& resolution : project::RESOLUTIONS)
+            {
+                const std::string label = std::to_string(resolution.width) + " x " + std::to_string(resolution.height);
+
+                if (ImGui::MenuItem(label.c_str(), nullptr, resolution == settings.resolution))
+                {
+                    settings.resolution = resolution;
+                    project.setSettings(settings);
+                }
+            }
+
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::MenuItem("Fullscreen", nullptr, settings.fullscreen))
+        {
+            settings.fullscreen = !settings.fullscreen;
+            project.setSettings(settings);
+        }
+
+        ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Build"))
+    {
+        drawBuildMenu();
+        ImGui::EndMenu();
+    }
+}
+
+void Editor::drawBuildMenu()
+{
+    project::Project& project = project::Project::instance();
+    project::Settings settings = project.getSettings();
+
+    const build::Target& target = build::findTarget(settings.platform);
+
+    if (ImGui::BeginMenu("Platform"))
+    {
+        for (const build::Target& entry : build::TARGETS)
+        {
+            if (ImGui::MenuItem(entry.name, nullptr, &entry == &target))
+            {
+                settings.platform = entry.name;
                 project.setSettings(settings);
             }
         }
@@ -230,26 +308,28 @@ void Editor::drawProjectMenu()
         ImGui::EndMenu();
     }
 
-    // scene it opens with, and what build would start from
-    if (ImGui::BeginMenu("Start Scene"))
+    if (ImGui::BeginMenu("Configuration"))
     {
-        const std::vector<std::string> scenes = project.getKeys(SCENE_EXTENSION);
+        static const project::Configuration CONFIGURATIONS[] = {project::Configuration::Release, project::Configuration::Debug};
 
-        if (scenes.empty())
+        for (project::Configuration configuration : CONFIGURATIONS)
         {
-            ImGui::TextDisabled("No scenes");
-        }
-
-        for (const std::string& key : scenes)
-        {
-            if (ImGui::MenuItem(key.c_str(), nullptr, key == settings.startScene))
+            if (ImGui::MenuItem(project::toString(configuration), nullptr, configuration == settings.configuration))
             {
-                settings.startScene = key;
+                settings.configuration = configuration;
                 project.setSettings(settings);
             }
         }
 
         ImGui::EndMenu();
+    }
+
+    ImGui::Separator();
+
+    if (ImGui::MenuItem("Build"))
+    {
+        openPanel(m_showConsole, CONSOLE_PANEL);
+        build::exportGame(project, target);
     }
 }
 
@@ -271,9 +351,9 @@ void Editor::drawSceneMenu()
 
         for (const std::string& key : scenes)
         {
-            if (ImGui::MenuItem(key.c_str()) && key != m_sceneKey)
+            if (ImGui::MenuItem(key.c_str()) && key != m_scenes.getKey())
             {
-                m_pendingOpen = key;
+                m_scenes.request(key);
             }
         }
 
@@ -282,15 +362,14 @@ void Editor::drawSceneMenu()
 
     ImGui::Separator();
 
-    // never saved scene has no key to save into
-    if (ImGui::MenuItem("Save", nullptr, false, !m_sceneKey.empty()))
+    // no key until first save
+    if (ImGui::MenuItem("Save", nullptr, false, !m_scenes.getKey().empty()))
     {
-        saveScene(m_sceneKey);
+        saveScene(m_scenes.getKey());
     }
 
     if (ImGui::BeginMenu("Save As"))
     {
-        // field opens on current name, ready to edit or keep
         if (ImGui::IsWindowAppearing())
         {
             std::snprintf(m_sceneName, sizeof(m_sceneName), "%s", sceneName().c_str());
@@ -313,7 +392,6 @@ void Editor::drawSceneMenu()
     }
 }
 
-// nameless tool is not for menu to touch
 void Editor::drawEditorMenu()
 {
     for (EditorPass& entry : m_editorPasses)
@@ -356,7 +434,6 @@ void Editor::drawDebugMenu()
     }
 }
 
-// play takes snapshot, stop puts world back
 void Editor::setMode(Mode mode)
 {
     if (mode == m_mode)
@@ -372,7 +449,7 @@ void Editor::setMode(Mode mode)
     {
         m_selection = ecs::INVALID_ENTITY;
 
-        // old world owns what restored one needs, held so cache survives swap
+        // hold assets, cache survives world swap
         const assets::Registry::Retained held = assets::Registry::instance().retainAll();
 
         m_world.clear();
@@ -382,7 +459,7 @@ void Editor::setMode(Mode mode)
 
     m_mode = mode;
 
-    // after world settled, systems see final state
+    // after world restore
     for (const ModeListener& listener : m_modeListeners)
     {
         listener(m_mode);
@@ -394,7 +471,6 @@ void Editor::drawPlayBar()
     const char* label = isPlaying() ? "Stop" : "Play";
     const float cursor = ImGui::GetCursorPosX();
 
-    // button sits mid bar, menus after it carry on from where they were
     ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(label).x) * 0.5f);
 
     if (ImGui::MenuItem(label))

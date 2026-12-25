@@ -27,7 +27,7 @@ HookId Scheduler::add(Phase phase, HookFn fn, int order, std::string name)
 
     const HookId id = hook.id;
 
-    // insert sorted, cheaper than sorting whole bucket on every run
+    // sorted insert
     const auto position = std::upper_bound(hooks.begin(), hooks.end(), hook,
         [](const Hook& a, const Hook& b) {
             return a.order != b.order ? a.order < b.order : a.sequence < b.sequence;
@@ -99,7 +99,7 @@ void Scheduler::run(Phase phase, const FrameContext& context)
 
     m_running = true;
 
-    // hook registered during run waits for next frame
+    // added mid run, first call next frame
     const size_t bound = hooks.size();
 
     for (size_t i = 0; i < bound && i < hooks.size(); i++)
@@ -109,7 +109,7 @@ void Scheduler::run(Phase phase, const FrameContext& context)
             continue;
         }
 
-        // copied, bucket may reallocate while hook runs
+        // copy, bucket may reallocate mid hook
         HookFn fn = hooks[i].fn;
         fn(context);
     }

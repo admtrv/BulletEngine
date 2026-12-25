@@ -2,7 +2,7 @@
 
 cmake_minimum_required(VERSION 3.22)
 
-# gcc 16 is the currently supported compiler for c++26 reflection
+# c++26 reflection, gcc 16 only
 find_program(GCC_16 gcc-16)
 find_program(GXX_16 g++-16)
 
@@ -49,22 +49,61 @@ add_library(lua STATIC ${LUA_SOURCES})
 target_include_directories(lua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/external/lua)
 target_compile_definitions(lua PUBLIC LUA_USE_LINUX)
 
-# BulletEngine application
-file(GLOB_RECURSE BULLET_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
-add_executable(BulletEngine ${CMAKE_SOURCE_DIR}/main.cpp ${BULLET_ENGINE_SOURCES})
-target_include_directories(BulletEngine PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external/sol2/include)
-target_link_libraries(BulletEngine PRIVATE BulletRenderLib BulletPhysicsLib lua)
+# core
+file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
+
+file(GLOB_RECURSE EDITOR_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/src/interface/*.cpp"
+    "${CMAKE_SOURCE_DIR}/src/build/*.cpp")
+list(REMOVE_ITEM CORE_SOURCES ${EDITOR_SOURCES})
+
+set(LIB_NAME ${PROJECT_NAME}Lib)
+
+add_library(${LIB_NAME} STATIC ${CORE_SOURCES})
+target_include_directories(${LIB_NAME} PUBLIC ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external/sol2/include)
+target_link_libraries(${LIB_NAME} PUBLIC BulletRenderLib BulletPhysicsLib lua)
+
+set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 
 # c++26 reflection
-target_compile_features(BulletEngine PRIVATE cxx_std_26)
-target_compile_options(BulletEngine PRIVATE -freflection)
+target_compile_features(${LIB_NAME} PUBLIC cxx_std_26)
+target_compile_options(${LIB_NAME} PUBLIC -freflection)
 
-# editor resources
-foreach(RESOURCE shaders fonts)
-    add_custom_command(TARGET BulletEngine POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-                ${CMAKE_CURRENT_SOURCE_DIR}/BulletRender/assets/${RESOURCE}
-                $<TARGET_FILE_DIR:BulletEngine>/assets/${RESOURCE}
-        COMMENT "Copying ${RESOURCE}..."
+# no gcc 16 runtime on user machine
+target_link_options(${LIB_NAME} PUBLIC -static-libstdc++ -static-libgcc)
+
+# editor
+add_executable(${PROJECT_NAME} ${CMAKE_SOURCE_DIR}/main.cpp ${EDITOR_SOURCES})
+target_link_libraries(${PROJECT_NAME} PRIVATE ${LIB_NAME} BulletRenderInterfaceLib)
+
+# game executable
+set(RUNTIME_NAME ${PROJECT_NAME}Runtime)
+add_executable(${RUNTIME_NAME} ${CMAKE_SOURCE_DIR}/main_runtime.cpp)
+target_link_libraries(${RUNTIME_NAME} PRIVATE ${LIB_NAME})
+
+install(TARGETS ${RUNTIME_NAME} RUNTIME DESTINATION . COMPONENT Template)
+
+# templates, one per configuration
+include(ExternalProject)
+add_custom_target(${PROJECT_NAME}Templates)
+
+foreach(CONFIGURATION Release Debug)
+    set(TEMPLATE_NAME ${PROJECT_NAME}Template${CONFIGURATION})
+
+    ExternalProject_Add(${TEMPLATE_NAME}
+        EXCLUDE_FROM_ALL ON
+        BUILD_ALWAYS ON
+        PREFIX ${CMAKE_BINARY_DIR}/templates-build/${CONFIGURATION}
+        SOURCE_DIR ${CMAKE_SOURCE_DIR}
+        BINARY_DIR ${CMAKE_BINARY_DIR}/templates-build/${CONFIGURATION}/build
+        CMAKE_ARGS
+            -DCMAKE_BUILD_TYPE=${CONFIGURATION}
+            -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
+            -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/templates/${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}/${CONFIGURATION}
+        BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target ${RUNTIME_NAME}
+        INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR> --component Template
+        USES_TERMINAL_BUILD ON
     )
+
+    add_dependencies(${PROJECT_NAME}Templates ${TEMPLATE_NAME})
 endforeach()

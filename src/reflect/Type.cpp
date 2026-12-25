@@ -27,7 +27,7 @@ std::string toLabel(std::string_view name)
     {
         const char c = name[i];
 
-        // capital starts new word, unless it continues acronym
+        // new word on capital, acronyms kept
         if (i > 0 && std::isupper(static_cast<unsigned char>(c)) && !std::isupper(static_cast<unsigned char>(name[i - 1])))
         {
             label += ' ';
@@ -39,7 +39,7 @@ std::string toLabel(std::string_view name)
     return label;
 }
 
-// own fields first, what type is reads before how it behaves
+// own fields first
 std::vector<const Field*> Type::getAllFields() const
 {
     std::vector<const Field*> fields;
@@ -71,7 +71,7 @@ const Field* Type::findField(std::string_view name) const
     return m_base ? m_base->findField(name) : nullptr;
 }
 
-// caller names field it just declared, missing one is mistake, not case to handle
+// missing field is programmer mistake
 Field& Type::field(std::string_view name)
 {
     const auto it = std::find_if(m_fields.begin(), m_fields.end(),

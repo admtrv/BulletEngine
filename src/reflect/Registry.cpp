@@ -15,7 +15,7 @@ Registry& Registry::instance()
 
 Type& Registry::add(std::type_index index, std::string name)
 {
-    // registering twice returns same type
+    // same type on second call
     if (const auto it = m_byIndex.find(index); it != m_byIndex.end())
     {
         return *it->second;

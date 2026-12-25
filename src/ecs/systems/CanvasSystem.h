@@ -15,7 +15,6 @@ namespace systems {
 
 class ScriptSystem;
 
-// lets scripted entities draw their interface, lowest order first
 class CanvasSystem {
 public:
     explicit CanvasSystem(ScriptSystem& scripts);

@@ -7,8 +7,10 @@
 #include "Version.h"
 #include "ecs/Components.h"
 #include "ecs/Ecs.h"
+#include "files/FileSystem.h"
 #include "reflect/Registry.h"
 
+#include <optional>
 #include <typeindex>
 
 namespace BulletEngine {
@@ -95,7 +97,6 @@ void loadObject(const Node& node, const reflect::Type& type, void* instance)
             const reflect::Type* nested = nullptr;
             void* object = field->resolve(instance, &nested);
 
-            // empty slot built from type named on line
             if (!object && field->isBuildable())
             {
                 nested = reflect::Registry::instance().find(child->getValue());
@@ -171,7 +172,7 @@ Node toNode(const ecs::World& world)
     return root;
 }
 
-// entities get fresh numbers as they are read, names in file mean nothing after that
+// new ids, file ids only link parents
 void fromNode(ecs::World& world, const Node& root)
 {
     std::unordered_map<ecs::Entity, ecs::Entity> renamed;
@@ -193,7 +194,7 @@ void fromNode(ecs::World& world, const Node& root)
         }
     }
 
-    // parents are patched once every child exists, a file may name one before it
+    // parents last, any order in file
     for (const auto& [written, loaded] : renamed)
     {
         auto* transform = world.get<ecs::TransformComponent>(loaded);
@@ -218,11 +219,12 @@ bool savePrefab(const ecs::World& world, ecs::Entity entity, const std::string& 
     return write(root, path);
 }
 
-ecs::Entity loadPrefab(ecs::World& world, const std::string& path)
+ecs::Entity loadPrefab(ecs::World& world, const std::string& key)
 {
+    const std::optional<std::string> text = files::FileSystem::instance().readText(key);
     Node root;
 
-    if (!read(root, path))
+    if (!text || !fromString(root, *text))
     {
         return ecs::INVALID_ENTITY;
     }
@@ -241,7 +243,6 @@ ecs::Entity loadPrefab(ecs::World& world, const std::string& path)
 
 ecs::Entity clone(ecs::World& world, ecs::Entity entity)
 {
-    // through tree, so copy goes same way file does
     Node node;
     saveEntity(node, world, entity);
 
@@ -253,11 +254,12 @@ bool save(const ecs::World& world, const std::string& path)
     return write(toNode(world), path);
 }
 
-bool load(ecs::World& world, const std::string& path)
+bool load(ecs::World& world, const std::string& key)
 {
+    const std::optional<std::string> text = files::FileSystem::instance().readText(key);
     Node root;
 
-    if (!read(root, path))
+    if (!text || !fromString(root, *text))
     {
         return false;
     }

@@ -19,10 +19,10 @@ namespace systems {
 
 namespace bpc = BulletPhysics::collision::collider;
 
-static constexpr float GROUND_RADIUS = 1.5f;    // plane is endless, only patch of it is hinted
-static constexpr float VELOCITY_SCALE = 0.2f;   // metres per second to arrow length
+static constexpr float GROUND_RADIUS = 1.5f;    // patch of endless plane
+static constexpr float VELOCITY_SCALE = 0.2f;   // m/s -> length
 static constexpr float CONTACT_LENGTH = 0.5f;
-static constexpr float SLOWEST_SHOWN = 0.1f;    // slower ones clutter view
+static constexpr float SLOWEST_SHOWN = 0.1f;    // m/s
 
 static const glm::vec3 UP{0.0f, 1.0f, 0.0f};
 
@@ -90,7 +90,7 @@ void DebugDrawSystem::drawColliders(World& world)
             const auto half = box->getSize() * 0.5;
             const auto* axes = box->getAxes();
 
-            // sign of each axis picked by bits of corner index
+            // axis sign = bit of index
             glm::vec3 corners[8];
 
             for (int i = 0; i < 8; i++)
@@ -121,7 +121,6 @@ void DebugDrawSystem::drawColliders(World& world)
     }
 }
 
-// where bodies head and where they touch
 void DebugDrawSystem::drawPhysics(World& world, const std::vector<BulletPhysics::collision::Manifold>& contacts)
 {
     for (Entity entity : world.getEntities())
@@ -175,7 +174,7 @@ void DebugDrawSystem::drawCameras(World& world)
             continue;
         }
 
-        // view is built from pose alone, scale would bend frustum
+        // no scale in view matrix
         const glm::vec3 position = transform->transform.getPosition();
 
         m_debugDraw.drawFrustum(glm::lookAt(position, position + transform->transform.getForward(), UP),

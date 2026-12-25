@@ -4,29 +4,31 @@
 
 #include "Project.h"
 
+#include "files/Directory.h"
+#include "files/FileSystem.h"
+#include "files/Package.h"
 #include "scene/Serializer.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 
 namespace BulletEngine {
 namespace project {
 
 namespace fs = std::filesystem;
 
-constexpr float POLL_INTERVAL = 1.0f;       // seconds between looks
+constexpr float POLL_INTERVAL = 1.0f;     // seconds
 
 constexpr const char* PROJECT_EXTENSION = ".project";
-constexpr const char* PROJECT_FILE = "Project.project";     // same name everywhere, folder says which project it is
 
-// folders first, then names, as file manager reads
+// folders first, then names
 static bool byKind(const Entry& a, const Entry& b)
 {
     return a.directory != b.directory ? a.directory : a.name < b.name;
 }
 
-// every file under entry, depth first keeps tree order
 template<class Visit>
 static void forEachFile(const Entry& entry, Visit visit)
 {
@@ -51,8 +53,8 @@ static void scan(const fs::path& path, const fs::path& root, Entry& entry)
     {
         const std::string name = item.path().filename().string();
 
-        // dot folders carry version control and editor state, not assets
-        if (name.starts_with('.'))
+        // version control, editor state, exported games
+        if (name.starts_with('.') || item.path() == root / BUILD_FOLDER)
         {
             continue;
         }
@@ -92,12 +94,15 @@ bool Project::open(const std::string& path)
     }
 
     m_root = root.generic_string();
+
+    files::FileSystem::instance().mount(std::make_unique<files::Directory>(m_root));
+
     rescan();
 
-    // project file says what it is, first one found stands for it
+    // first one wins
     const std::vector<std::string> files = getKeys(PROJECT_EXTENSION);
 
-    if (files.empty() || !readSettings(m_settings, getPath(files.front())))
+    if (files.empty() || !readSettings(m_settings, files.front()))
     {
         std::cerr << "project open failed: " << path << " (no project file)\n";
 
@@ -127,7 +132,6 @@ bool Project::create(const std::string& folder, const Settings& settings)
         return false;
     }
 
-    // scene it starts with, so fresh project opens into something
     const fs::path scene = root / settings.startScene;
     fs::create_directories(scene.parent_path(), error);
 
@@ -146,6 +150,22 @@ bool Project::setSettings(const Settings& settings)
     return writeSettings(m_settings, getPath(m_projectKey));
 }
 
+bool Project::openPackage(const std::string& path)
+{
+    auto package = std::make_unique<files::Package>();
+
+    if (!package->open(path))
+    {
+        return false;
+    }
+
+    files::FileSystem::instance().mount(std::move(package));
+
+    m_projectKey = PROJECT_FILE;
+
+    return readSettings(m_settings, PROJECT_FILE);
+}
+
 std::string Project::getPath(const std::string& key) const
 {
     if (m_root.empty())
@@ -153,27 +173,8 @@ std::string Project::getPath(const std::string& key) const
         return key;
     }
 
-    // empty key is root itself, everything else hangs off it
+    // empty key is root
     return key.empty() ? m_root : (fs::path(m_root) / key).generic_string();
-}
-
-// path outside the project has no key, it is left alone rather than guessed at
-std::string Project::getKey(const std::string& path) const
-{
-    if (m_root.empty() || path.empty())
-    {
-        return path;
-    }
-
-    std::error_code error;
-    const fs::path relative = fs::relative(path, m_root, error);
-
-    if (error || relative.empty() || *relative.begin() == "..")
-    {
-        return path;
-    }
-
-    return relative.generic_string();
 }
 
 void Project::rescan()
@@ -218,7 +219,7 @@ bool Project::move(const std::string& key, const std::string& folder)
         return false;
     }
 
-    // folder cannot move inside itself, would take target with it
+    // folder cannot move into itself
     std::error_code error;
 
     if (fs::is_directory(from, error) && to.string().starts_with(from.string() + "/"))
@@ -268,7 +269,6 @@ std::vector<std::string> Project::poll(float dt)
     std::unordered_map<std::string, int64_t> before = std::move(m_written);
     rescan();
 
-    // files written since last look
     std::vector<std::string> stale;
 
     for (const auto& [key, written] : m_written)

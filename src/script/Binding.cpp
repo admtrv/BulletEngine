@@ -13,7 +13,6 @@
 namespace BulletEngine {
 namespace script {
 
-// name script reads to learn whether component is there at all
 constexpr const char* VALID_FIELD = "valid";
 
 static sol::object toLua(const reflect::Value& value, sol::state_view lua)
@@ -32,7 +31,6 @@ static sol::object toLua(const reflect::Value& value, sol::state_view lua)
     }
 }
 
-// field says what it holds, script has to bring that
 static reflect::Value fromLua(const sol::object& object, reflect::ValueType type)
 {
     switch (type)
@@ -49,7 +47,7 @@ static reflect::Value fromLua(const sol::object& object, reflect::ValueType type
     }
 }
 
-// looked up every access, entity may die while script holds handle, outType lands on what path led to
+// lookup on every access, entity may die under handle
 void* Handle::resolve(const reflect::Type*& outType) const
 {
     outType = nullptr;
@@ -75,7 +73,6 @@ void* Handle::resolve(const reflect::Type*& outType) const
         return nullptr;
     }
 
-    // path walks object fields down from component, empty one stops here
     const reflect::Type* found = type;
 
     for (const std::string& step : path)
@@ -89,7 +86,7 @@ void* Handle::resolve(const reflect::Type*& outType) const
 
         instance = field->resolve(instance, &found);
 
-        // object field may hold nothing yet, nothing below it exists either
+        // object field may be empty
         if (!instance)
         {
             return nullptr;
@@ -105,7 +102,6 @@ sol::object Handle::get(const std::string& name, sol::this_state state) const
     const reflect::Type* found = nullptr;
     void* instance = resolve(found);
 
-    // asked before touching fields, missing component answers nothing else
     if (name == VALID_FIELD)
     {
         return sol::make_object(state, instance != nullptr);
@@ -123,7 +119,6 @@ sol::object Handle::get(const std::string& name, sol::this_state state) const
         return sol::lua_nil;
     }
 
-    // object answers with handle one step deeper, so its own fields are reachable
     if (field->getKind() == reflect::FieldKind::Object)
     {
         Handle nested{world, entity, type, path};
@@ -140,7 +135,6 @@ void Handle::set(const std::string& name, const sol::object& value)
     const reflect::Type* found = nullptr;
     void* instance = resolve(found);
 
-    // entity may simply not carry this component, which is no mistake
     if (!instance)
     {
         return;
@@ -154,7 +148,6 @@ void Handle::set(const std::string& name, const sol::object& value)
         return;
     }
 
-    // object field holds type, not value, script names one it wants
     if (field->getKind() == reflect::FieldKind::Object)
     {
         const std::string wanted = value.as<std::string>();
@@ -200,7 +193,6 @@ void bindTypes(sol::state& lua)
         "y", &glm::quat::y,
         "z", &glm::quat::z);
 
-    // every component reads and writes same way, reflection knows fields
     lua.new_usertype<Handle>("Component",
         sol::meta_function::index, &Handle::get,
         sol::meta_function::new_index, &Handle::set);

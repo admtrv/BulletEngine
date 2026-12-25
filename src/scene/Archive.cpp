@@ -27,7 +27,7 @@ static size_t countIndent(std::string_view line)
     return first == std::string_view::npos ? 0 : first / 2;
 }
 
-// splits "1, 2, 3" into its numbers
+// "1, 2, 3" -> numbers
 static std::vector<float> parseNumbers(const std::string& text, size_t expected)
 {
     std::vector<float> numbers;
@@ -118,8 +118,6 @@ std::string toText(const glm::quat& value)
     return joinNumbers(parts, 4);
 }
 
-// value back from text
-
 bool fromText(const std::string& text, bool& out)
 {
     out = (text == "true" || text == "1");
@@ -198,8 +196,6 @@ bool fromText(const std::string& text, glm::quat& out)
     return true;
 }
 
-// tree to text and back
-
 std::string toString(const Node& root)
 {
     std::ostringstream stream;
@@ -216,7 +212,7 @@ bool fromString(Node& root, const std::string& text)
 {
     root = Node{};
 
-    // path from root down, as child indices
+    // child indices from root
     std::vector<size_t> stack;
 
     std::istringstream stream(text);
@@ -271,7 +267,6 @@ bool fromString(Node& root, const std::string& text)
 
 bool write(const Node& root, const std::string& path)
 {
-    // path may name folders that are not there yet
     std::error_code error;
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(), error);
 
@@ -284,21 +279,6 @@ bool write(const Node& root, const std::string& path)
 
     file << toString(root);
     return file.good();
-}
-
-bool read(Node& root, const std::string& path)
-{
-    std::ifstream file(path);
-
-    if (!file)
-    {
-        return false;
-    }
-
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-
-    return fromString(root, buffer.str());
 }
 
 } // namespace scene

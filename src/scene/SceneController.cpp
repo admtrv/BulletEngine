@@ -1,0 +1,51 @@
+/*
+ * SceneController.cpp
+ */
+
+#include "SceneController.h"
+
+#include "assets/Registry.h"
+#include "scene/Serializer.h"
+
+#include <iostream>
+#include <utility>
+
+namespace BulletEngine {
+namespace scene {
+
+bool SceneController::apply()
+{
+    if (m_pending.empty())
+    {
+        return false;
+    }
+
+    const std::string key = std::exchange(m_pending, {});
+
+    // hold shared assets until next scene loaded
+    const assets::Registry::Retained held = assets::Registry::instance().retainAll();
+
+    clear();
+
+    // no key, save would overwrite broken file
+    if (!load(m_world, key))
+    {
+        std::cerr << "scene load failed: " << key << '\n';
+        return false;
+    }
+
+    m_key = key;
+    return true;
+}
+
+void SceneController::clear()
+{
+    m_key.clear();
+    m_pending.clear();
+
+    m_world.clear();
+    m_world.flush();
+}
+
+} // namespace scene
+} // namespace BulletEngine
