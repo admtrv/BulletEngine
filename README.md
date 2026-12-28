@@ -70,6 +70,8 @@ Small but complete cross-platform 3D/2D game engine in C++ with Lua scripting. I
     2D character controller driven by a sprite sheet animator
 </p>
 
+Demo project is in [Game](https://github.com/admtrv/Game).
+
 ## Dependencies
 
 Requires C++26 and GCC 16 for static reflection support.
