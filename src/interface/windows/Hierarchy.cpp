@@ -110,12 +110,14 @@ void Editor::drawHierarchy()
     }
 
     ImGui::Begin(HIERARCHY_PANEL, &m_showHierarchy);
+    listenActions(ENTITY_ACTIONS);
 
     if (ImGui::BeginDragDropTarget())
     {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(ENTITY_DRAG_TYPE))
         {
             ecs::systems::HierarchySystem::attach(m_world, *static_cast<const ecs::Entity*>(payload->Data), ecs::INVALID_ENTITY);
+            m_edited = true;
         }
 
         acceptPrefabDrop(ecs::INVALID_ENTITY);
@@ -174,7 +176,7 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
         return;
     }
 
-    const std::vector<ecs::Entity> children = getChildren(entity);
+    const std::vector<ecs::Entity> children = ecs::systems::HierarchySystem::getChildren(m_world, entity);
 
     const auto* identity = m_world.get<ecs::IdentityComponent>(entity);
     const char* label = identity ? identity->name.c_str() : "Entity";
@@ -190,15 +192,10 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
     ImGui::PushID(id);
 
     BulletRender::interface::contextMenu("entity", [&]() {
-        if (ImGui::MenuItem("Save As Prefab"))
-        {
-            m_pendingPrefab = entity;
-        }
-
-        if (ImGui::MenuItem("Delete"))
-        {
-            destroyEntity(entity);
-        }
+        m_selection = entity;
+        drawActions(ENTITY_ACTIONS);
+        ImGui::Separator();
+        drawActions(PREFAB_ACTIONS);
     });
 
     if (ImGui::BeginDragDropSource())
@@ -214,6 +211,7 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
         {
             // attach refuses cycles
             ecs::systems::HierarchySystem::attach(m_world, *static_cast<const ecs::Entity*>(payload->Data), entity);
+            m_edited = true;
         }
 
         acceptPrefabDrop(entity);
@@ -250,29 +248,12 @@ void Editor::acceptPrefabDrop(ecs::Entity parent)
     std::string key(static_cast<const char*>(payload->Data));
 
     // prefabs only
-    if (!key.ends_with(PREFAB_EXTENSION))
+    if (!key.ends_with(scene::PREFAB_EXTENSION))
     {
         return;
     }
 
     m_pendingInstance.emplace_back(std::move(key), parent);
-}
-
-std::vector<ecs::Entity> Editor::getChildren(ecs::Entity entity) const
-{
-    std::vector<ecs::Entity> children;
-
-    for (ecs::Entity other : m_world.getEntities())
-    {
-        const auto* transform = m_world.get<ecs::TransformComponent>(other);
-
-        if (transform && transform->parent == entity)
-        {
-            children.push_back(other);
-        }
-    }
-
-    return children;
 }
 
 void Editor::createEntity(Preset preset)
@@ -419,6 +400,8 @@ void Editor::openMainScene()
     {
         fillNewScene();
     }
+
+    m_history.reset(scene::toNode(m_world));
 }
 
 void Editor::destroyEntity(ecs::Entity entity)
@@ -426,28 +409,27 @@ void Editor::destroyEntity(ecs::Entity entity)
     m_pendingDestroy.push_back(entity);
 }
 
-void Editor::collectSubtree(ecs::Entity entity, std::vector<ecs::Entity>& out) const
+scene::Node Editor::getSelectionTree() const
 {
-    // loop guard, hand edited file
-    if (std::find(out.begin(), out.end(), entity) != out.end())
-    {
-        return;
-    }
+    return scene::toNode(m_world, ecs::systems::HierarchySystem::getSubtree(m_world, m_selection));
+}
 
-    out.push_back(entity);
+void Editor::pasteEntities(scene::Node entities)
+{
+    const auto* transform = m_world.get<ecs::TransformComponent>(m_selection);
 
-    for (ecs::Entity child : getChildren(entity))
-    {
-        collectSubtree(child, out);
-    }
+    m_pendingPaste.emplace_back(std::move(entities), transform ? transform->parent : ecs::INVALID_ENTITY);
+}
+
+void Editor::cutSelection()
+{
+    copySelection();
+    destroySelection();
 }
 
 void Editor::destroySubtree(ecs::Entity entity)
 {
-    std::vector<ecs::Entity> subtree;
-    collectSubtree(entity, subtree);
-
-    for (ecs::Entity dead : subtree)
+    for (ecs::Entity dead : ecs::systems::HierarchySystem::getSubtree(m_world, entity))
     {
         m_world.destroy(dead);
 
@@ -460,7 +442,9 @@ void Editor::destroySubtree(ecs::Entity entity)
 
 void Editor::applyCommands()
 {
-    if (m_pendingClear || m_scenes.isPending())
+    const bool replaced = m_pendingClear || m_scenes.isPending();
+
+    if (replaced)
     {
         m_selection = ecs::INVALID_ENTITY;
     }
@@ -472,6 +456,15 @@ void Editor::applyCommands()
     }
 
     m_pendingClear = false;
+
+    if (replaced && isEditing())
+    {
+        m_history.reset(scene::toNode(m_world));
+        m_edited = false;
+    }
+
+    m_edited |= !m_pendingCreate.empty() || !m_pendingInstance.empty() || !m_pendingPaste.empty() ||
+                !m_pendingDestroy.empty() || !m_pendingAdd.empty() || !m_pendingRemove.empty();
 
     if (m_pendingPrefab != ecs::INVALID_ENTITY)
     {
@@ -490,6 +483,11 @@ void Editor::applyCommands()
         {
             m_selection = entity;
         }
+    }
+
+    for (const auto& [entities, parent] : m_pendingPaste)
+    {
+        m_selection = scene::fromNode(m_world, entities, parent);
     }
 
     for (ecs::Entity entity : m_pendingDestroy)
@@ -514,6 +512,7 @@ void Editor::applyCommands()
 
     m_pendingCreate.clear();
     m_pendingInstance.clear();
+    m_pendingPaste.clear();
     m_pendingDestroy.clear();
     m_pendingAdd.clear();
     m_pendingRemove.clear();

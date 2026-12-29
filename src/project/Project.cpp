@@ -4,15 +4,18 @@
 
 #include "Project.h"
 
+#include "assets/Loaders.h"
 #include "files/Directory.h"
 #include "files/FileSystem.h"
 #include "files/Package.h"
+#include "project/References.h"
 #include "scene/Serializer.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace BulletEngine {
@@ -23,6 +26,7 @@ namespace fs = std::filesystem;
 constexpr float POLL_INTERVAL = 1.0f;     // seconds
 
 constexpr const char* PROJECT_EXTENSION = ".project";
+constexpr const char* SCRIPT_EXTENSION = ".lua";
 
 // folders first, then names
 static bool byKind(const Entry& a, const Entry& b)
@@ -236,39 +240,146 @@ std::vector<std::string> Project::getKeys(std::string_view extension) const
     return keys;
 }
 
-bool Project::move(const std::string& key, const std::string& folder)
+bool Project::holdsProject(const std::string& key) const
 {
-    const fs::path from = getPath(key);
-    const fs::path to = fs::path(getPath(folder)) / from.filename();
+    return isInside(m_projectKey, key);
+}
 
-    if (from == to)
+bool Project::canPlace(const std::string& folder, const std::string& name, const std::string& key) const
+{
+    // hidden ones not in tree
+    if (name.empty() || name.starts_with('.') || name.find_first_of("/\\:") != std::string::npos)
     {
         return false;
     }
 
-    // folder cannot move into itself
+    const fs::path target = fs::path(getPath(folder)) / name;
     std::error_code error;
 
-    if (fs::is_directory(from, error) && to.generic_string().starts_with(from.generic_string() + "/"))
+    if (!fs::exists(target, error))
     {
-        std::cerr << "move failed: " << key << " into itself\n";
-        return false;
+        return true;
     }
 
-    fs::rename(from, to, error);
+    // only letter case differs
+    return !key.empty() && target != fs::path(getPath(key)) && fs::equivalent(target, getPath(key), error);
+}
+
+std::string Project::createFolder(const std::string& folder, const std::string& name)
+{
+    const std::string key = (fs::path(folder) / name).generic_string();
+    std::error_code error;
+
+    if (!canPlace(folder, name) || !fs::create_directory(getPath(key), error))
+    {
+        std::cerr << "folder create failed: " << key << '\n';
+        return {};
+    }
+
+    rescan();
+    return key;
+}
+
+std::string Project::move(const std::string& key, const std::string& folder, const std::string& name)
+{
+    const std::string target = (fs::path(folder) / name).generic_string();
+
+    if (key == target)
+    {
+        return {};
+    }
+
+    // no overwrite, no folder into itself
+    if (holdsProject(key) || isInside(target, key) || !canPlace(folder, name, key))
+    {
+        std::cerr << "move failed: " << key << " to " << target << '\n';
+        return {};
+    }
+
+    std::error_code error;
+    fs::rename(getPath(key), getPath(target), error);
 
     if (error)
     {
         std::cerr << "move failed: " << key << " (" << error.message() << ")\n";
-        return false;
+        return {};
     }
 
     rescan();
-    return true;
+
+    // materials go by model name
+    if (const std::string materials = assets::materialKey(key); key.ends_with(assets::MODEL_EXTENSION) && fs::exists(getPath(materials), error))
+    {
+        move(materials, folder, fs::path(assets::materialKey(target)).filename().string());
+    }
+
+    relocateReferences(key, target);
+    reportScripts(key, fs::is_directory(getPath(target), error));
+
+    return target;
+}
+
+void Project::relocateReferences(const std::string& from, const std::string& to)
+{
+    for (const char* extension : {scene::SCENE_EXTENSION, scene::PREFAB_EXTENSION})
+    {
+        for (const std::string& key : getKeys(extension))
+        {
+            std::optional<scene::Node> root = scene::read(key);
+
+            if (root && relocate(*root, from, to) && !scene::write(*root, getPath(key)))
+            {
+                std::cerr << "update failed: " << key << " still uses " << from << '\n';
+            }
+        }
+    }
+
+    Settings settings = m_settings;
+    const bool icon = relocate(settings.icon, from, to);
+    const bool scene = relocate(settings.mainScene, from, to);
+
+    if (icon || scene)
+    {
+        setSettings(settings);
+    }
+
+    // own writes are not stale
+    rescan();
+}
+
+// warning only
+void Project::reportScripts(const std::string& from, bool folder) const
+{
+    std::vector<std::string> spellings = {folder ? from + "/" : from};
+
+    // require form
+    if (folder || from.ends_with(SCRIPT_EXTENSION))
+    {
+        std::string module = folder ? spellings.front() : fs::path(from).replace_extension().generic_string();
+        std::replace(module.begin(), module.end(), '/', '.');
+
+        spellings.push_back(std::move(module));
+    }
+
+    for (const std::string& key : getKeys(SCRIPT_EXTENSION))
+    {
+        const std::string text = files::FileSystem::instance().readText(key).value_or("");
+
+        if (std::any_of(spellings.begin(), spellings.end(), [&text](const std::string& spelling) { return text.find(spelling) != std::string::npos; }))
+        {
+            std::cerr << key << " still uses " << from << '\n';
+        }
+    }
 }
 
 bool Project::remove(const std::string& key)
 {
+    if (holdsProject(key))
+    {
+        std::cerr << "remove failed: " << key << " holds project file\n";
+        return false;
+    }
+
     std::error_code error;
     fs::remove_all(getPath(key), error);
 

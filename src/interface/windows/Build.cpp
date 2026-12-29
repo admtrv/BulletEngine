@@ -35,7 +35,7 @@ void Editor::drawBuild()
         applySettings();
     }
 
-    if (ImGui::Button("Build"))
+    if (BulletRender::interface::actionButton("Build"))
     {
         m_buildOpen = false;
         ImGui::CloseCurrentPopup();

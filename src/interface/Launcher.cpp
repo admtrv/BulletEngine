@@ -13,6 +13,7 @@
 #include "imgui.h"
 
 #include <filesystem>
+#include <optional>
 
 namespace BulletEngine {
 namespace interface {
@@ -142,9 +143,12 @@ void Launcher::drawCreate()
 
     BulletRender::interface::errorText(m_error);
 
-    const float actionWidth = BulletRender::interface::buttonWidth({"Cancel", "Create"});
+    enum Answer : size_t { Cancel, Create };
 
-    if (ImGui::Button("Cancel", {actionWidth, 0.0f}))
+    const std::optional<size_t> answer =
+        BulletRender::interface::buttonRow({"Cancel", "Create"}, BulletRender::interface::buttonWidth({"Cancel", "Create"}), m_name[0] != '\0');
+
+    if (answer == Cancel)
     {
         m_creating = false;
         m_error.clear();
@@ -152,9 +156,7 @@ void Launcher::drawCreate()
         ImGui::CloseCurrentPopup();
     }
 
-    ImGui::SameLine();
-
-    if (ImGui::Button("Create", {actionWidth, 0.0f}) && m_name[0])
+    if (answer == Create)
     {
         project::Settings settings;
         settings.name = m_name;

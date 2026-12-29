@@ -46,8 +46,8 @@ void Editor::drawInspector()
 
     if (auto* identity = m_world.get<ecs::IdentityComponent>(m_selection))
     {
-        BulletRender::interface::textField("Name", identity->name);
-        BulletRender::interface::textField("Tag", identity->tag);
+        m_edited |= BulletRender::interface::textField("Name", identity->name);
+        m_edited |= BulletRender::interface::textField("Tag", identity->tag);
     }
 
     ImGui::Separator();
@@ -85,6 +85,8 @@ void Editor::drawInspector()
         const bool edited = open && drawFields(*type, component.get());
 
         ImGui::PopID();
+
+        m_edited |= edited;
 
         if (edited && dynamic_cast<const ecs::TransformComponent*>(component.get()))
         {

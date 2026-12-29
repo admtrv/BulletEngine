@@ -4,9 +4,9 @@
 
 #include "Editor.h"
 
+#include "app/Window.h"
 #include "interface/elements/Fonts.h"
 #include "interface/elements/Theme.h"
-#include "assets/Registry.h"
 #include "ecs/Components.h"
 #include "files/FileSystem.h"
 #include "project/Project.h"
@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <iostream>
 #include <string_view>
+#include <utility>
 
 namespace BulletEngine {
 namespace interface {
@@ -70,11 +71,25 @@ void Editor::beforeFrame()
         restoreLayout();
     }
 
+    BulletRender::interface::Theme::update();
     BulletRender::interface::Fonts::apply();
 }
 
 void Editor::draw()
 {
+    // whole drag is one step
+    if (!ImGui::IsAnyItemActive())
+    {
+        recordEdits();
+    }
+
+    // window cross
+    if (BulletRender::app::Window::shouldClose())
+    {
+        BulletRender::app::Window::setShouldClose(false);
+        quit();
+    }
+
     drawDockSpace();
 
     drawScene();
@@ -85,7 +100,9 @@ void Editor::draw()
     drawExplorer();
     drawSettings();
     drawBuild();
+    drawEntryForms();
     drawSceneBrowser();
+    drawUnsaved();
 
     if (m_focusPanel)
     {
@@ -175,6 +192,11 @@ void Editor::drawDockSpace()
 
     drawMenuBar();
 
+    for (const Actions* actions : {&PROJECT_ACTIONS, &SCENE_ACTIONS, &EDIT_ACTIONS, &PLAY_ACTIONS})
+    {
+        listenActions(*actions, ImGuiInputFlags_RouteGlobal);
+    }
+
     ImGui::End();
 }
 
@@ -209,8 +231,134 @@ void Editor::openPanel(bool& shown, const char* name)
     m_focusPanel = name;
 }
 
+void Editor::newScene()
+{
+    leaveScene([this]() { m_pendingClear = true; });
+}
+
+void Editor::openScene()
+{
+    openSceneBrowser(BulletRender::interface::BrowserMode::Open);
+}
+
+void Editor::requestScene(const std::string& key)
+{
+    if (key != m_scenes.getKey())
+    {
+        leaveScene([this, key]() { m_scenes.request(key); });
+    }
+}
+
+void Editor::saveCurrentScene()
+{
+    // no key until first save
+    if (m_scenes.getKey().empty())
+    {
+        saveSceneAs();
+        return;
+    }
+
+    saveScene(m_scenes.getKey());
+}
+
+void Editor::saveSceneAs()
+{
+    openSceneBrowser(BulletRender::interface::BrowserMode::Save);
+}
+
+void Editor::quit()
+{
+    leaveScene([]() { BulletRender::app::Window::setShouldClose(true); });
+}
+
+void Editor::leaveScene(std::function<void()> next)
+{
+    closeForms();
+    setMode(Mode::Edit);
+    recordEdits();
+
+    m_leave = std::move(next);
+}
+
+void Editor::drawUnsaved()
+{
+    // save may ask for name first
+    if (!m_leave || m_sceneBrowser.open)
+    {
+        return;
+    }
+
+    enum Answer : size_t { Cancel, Discard, Save };
+
+    std::optional<size_t> answer = Discard;
+
+    if (!m_history.isSaved())
+    {
+        const std::string& key = m_scenes.getKey();
+
+        answer = BulletRender::interface::questionForm("Unsaved Scene", (key.empty() ? SCENE_DEFAULT_NAME : key) + " has unsaved changes",
+                                                       {"Cancel", "Don't Save", "Save"});
+    }
+
+    if (answer == Save)
+    {
+        saveCurrentScene();
+    }
+    else if (answer)
+    {
+        const std::function<void()> next = std::exchange(m_leave, nullptr);
+
+        if (answer == Discard)
+        {
+            next();
+        }
+    }
+}
+
+void Editor::recordEdits()
+{
+    if (m_edited && isEditing())
+    {
+        m_history.record(scene::toNode(m_world));
+    }
+
+    m_edited = false;
+}
+
+void Editor::restoreScene(const std::string& key)
+{
+    m_scenes.restore(m_history.getState(), key);
+
+    if (!hasSelection())
+    {
+        m_selection = ecs::INVALID_ENTITY;
+    }
+}
+
+void Editor::undo()
+{
+    recordEdits();
+
+    if (m_history.undo())
+    {
+        restoreScene(m_scenes.getKey());
+    }
+}
+
+void Editor::redo()
+{
+    recordEdits();
+
+    if (m_history.redo())
+    {
+        restoreScene(m_scenes.getKey());
+    }
+}
+
 void Editor::saveScene(const std::string& key)
 {
+    recordEdits();
+
     if (!scene::save(m_world, project::Project::instance().getPath(key)))
     {
         std::cerr << "scene save failed: " << key << '\n';
@@ -218,13 +366,14 @@ void Editor::saveScene(const std::string& key)
     }
 
     m_scenes.setKey(key);
+    m_history.setSaved(true);
     project::Project::instance().rescan();
 }
 
 void Editor::savePrefab(ecs::Entity entity)
 {
     const auto* identity = m_world.get<ecs::IdentityComponent>(entity);
-    const std::string key = (identity ? identity->name : std::string("Entity")) + PREFAB_EXTENSION;
+    const std::string key = (identity ? identity->name : std::string("Entity")) + scene::PREFAB_EXTENSION;
 
     if (!scene::savePrefab(m_world, entity, project::Project::instance().getPath(key)))
     {
@@ -244,17 +393,19 @@ void Editor::openForm(bool& open)
     m_mainSceneSlot.error.clear();
 }
 
-void Editor::drawProjectMenu()
+void Editor::closeForms()
 {
-    if (ImGui::MenuItem("Settings"))
+    if (m_settingsEdited)
     {
-        openForm(m_settingsOpen);
+        applySettings();
     }
 
-    if (ImGui::MenuItem("Build"))
-    {
-        openForm(m_buildOpen);
-    }
+    m_settingsOpen = false;
+    m_buildOpen = false;
+    m_sceneBrowser.open = false;
+    m_renameOpen = false;
+    m_folderOpen = false;
+    m_entryDelete.clear();
 }
 
 void Editor::openSceneBrowser(BulletRender::interface::BrowserMode mode)
@@ -297,35 +448,9 @@ void Editor::drawSceneBrowser()
     {
         saveScene(key);
     }
-    else if (key != m_scenes.getKey())
+    else
     {
-        m_scenes.request(key);
-    }
-}
-
-void Editor::drawSceneMenu()
-{
-    if (ImGui::MenuItem("New"))
-    {
-        m_pendingClear = true;
-    }
-
-    if (ImGui::MenuItem("Open"))
-    {
-        openSceneBrowser(BulletRender::interface::BrowserMode::Open);
-    }
-
-    ImGui::Separator();
-
-    // no key until first save
-    if (ImGui::MenuItem("Save", nullptr, false, !m_scenes.getKey().empty()))
-    {
-        saveScene(m_scenes.getKey());
-    }
-
-    if (ImGui::MenuItem("Save As"))
-    {
-        openSceneBrowser(BulletRender::interface::BrowserMode::Save);
+        requestScene(key);
     }
 }
 
@@ -380,18 +505,12 @@ void Editor::setMode(Mode mode)
 
     if (mode == Mode::Play)
     {
-        m_snapshot = scene::toNode(m_world);
+        recordEdits();
+        m_editedScene = m_scenes.getKey();
     }
     else
     {
-        m_selection = ecs::INVALID_ENTITY;
-
-        // hold assets, cache survives world swap
-        const assets::Registry::Retained held = assets::Registry::instance().retainAll();
-
-        m_world.clear();
-        m_world.flush();
-        scene::fromNode(m_world, m_snapshot);
+        restoreScene(m_editedScene);
     }
 
     m_mode = mode;
@@ -403,6 +522,11 @@ void Editor::setMode(Mode mode)
     }
 }
 
+void Editor::togglePlay()
+{
+    setMode(isPlaying() ? Mode::Edit : Mode::Play);
+}
+
 void Editor::drawPlayBar()
 {
     const char* label = isPlaying() ? "Stop" : "Play";
@@ -410,10 +534,13 @@ void Editor::drawPlayBar()
 
     ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(label).x) * 0.5f);
 
-    if (ImGui::MenuItem(label))
+    if (BulletRender::interface::barItem(label, isPlaying()))
     {
-        setMode(isPlaying() ? Mode::Edit : Mode::Play);
+        togglePlay();
     }
+
+    // menu bar draws no keys
+    ImGui::SetItemTooltip("%s", getKeysText(PLAY_ACTIONS.front().keys).c_str());
 
     ImGui::SetCursorPosX(cursor);
 }
@@ -424,13 +551,21 @@ void Editor::drawMenuBar()
     {
         if (ImGui::BeginMenu("Project"))
         {
-            drawProjectMenu();
+            drawActions(PROJECT_ACTIONS);
             ImGui::EndMenu();
         }
 
         if (ImGui::BeginMenu("Scene"))
         {
-            drawSceneMenu();
+            drawActions(SCENE_ACTIONS);
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Edit"))
+        {
+            drawActions(EDIT_ACTIONS);
+            ImGui::Separator();
+            drawActions(ENTITY_ACTIONS);
             ImGui::EndMenu();
         }
 

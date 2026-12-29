@@ -193,7 +193,7 @@ void Mesh::setModelKey(const std::string& key)
     }
 
     // material from .mtl, taken once
-    if (key.ends_with(".obj"))
+    if (key.ends_with(assets::MODEL_EXTENSION))
     {
         material.importFrom(key);
     }

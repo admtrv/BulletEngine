@@ -99,10 +99,10 @@ void Editor::renderViews(BulletRender::scene::Scene& scene)
 }
 
 static bool drawView(const char* title, bool& shown, const BulletRender::render::FrameBuffer* view,
-                     glm::vec2& size, glm::vec2& clicked)
+                     glm::vec2& size, glm::vec2& clicked, ImGuiWindowFlags flags = ImGuiWindowFlags_None)
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::Begin(title, &shown, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::Begin(title, &shown, flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
     const ImVec2 available = ImGui::GetContentRegionAvail();
     size = {std::max(available.x, 0.0f), std::max(available.y, 0.0f)};
@@ -163,7 +163,10 @@ void Editor::drawScene()
         return;
     }
 
-    if (drawView(SCENE_PANEL, m_showScene, m_sceneView.get(), m_sceneSize, m_scenePick))
+    // dot on tab
+    const ImGuiWindowFlags mark = m_history.isSaved() ? ImGuiWindowFlags_None : ImGuiWindowFlags_UnsavedDocument;
+
+    if (drawView(SCENE_PANEL, m_showScene, m_sceneView.get(), m_sceneSize, m_scenePick, mark))
     {
         if (ImGui::IsItemHovered())
         {
@@ -172,6 +175,8 @@ void Editor::drawScene()
 
         drawProjectionToggle();
     }
+
+    listenActions(ENTITY_ACTIONS);
 
     // focus kept while look lasts
     const bool looking = ImGui::IsMouseDown(ImGuiMouseButton_Right);

@@ -9,6 +9,7 @@
 #include "ecs/systems/PhysicsSystem.h"
 #include "scene/SceneController.h"
 
+#include "interface/History.h"
 #include "interface/elements/TreeView.h"
 #include "interface/elements/Widgets.h"
 #include "project/Settings.h"
@@ -54,8 +55,6 @@ constexpr const char* EXPLORER_PANEL = "Explorer";
 constexpr const char* ASSET_DRAG_TYPE = "BE_ASSET";
 constexpr const char* FOLDER_DRAG_TYPE = "BE_FOLDER";
 
-constexpr const char* SCENE_EXTENSION = ".scene";
-constexpr const char* PREFAB_EXTENSION = ".prefab";
 constexpr const char* SCENE_DEFAULT_NAME = "NewScene";
 
 enum class Mode {
@@ -139,15 +138,11 @@ private:
 
     // panels
     void openPanel(bool& shown, const char* name);
-    void saveScene(const std::string& key);
     void savePrefab(ecs::Entity entity);
-    void drawProjectMenu();
-    void drawSceneMenu();
-    void openSceneBrowser(BulletRender::interface::BrowserMode mode);
-    void drawSceneBrowser();
     void drawDebugMenu();
     void drawEditorMenu();
     void setMode(Mode mode);
+    void togglePlay();
     void drawPlayBar();
     void drawMenuBar();
     void drawProjectionToggle();
@@ -161,9 +156,6 @@ private:
     void drawAddMenu();
     void drawConsole();
     void drawExplorer();
-    void applyEntryCommands();
-    void acceptEntryDrop(const std::string& folder);
-    void drawEntry(const project::Entry& entry, bool last);
     bool drawField(const reflect::Field& field, void* instance, const char* name = nullptr);
     bool drawAxes(const reflect::Field* const axes[3], void* instance);
 
@@ -179,26 +171,108 @@ private:
     void collectValues(const reflect::Type& type, const void* instance, ValueMap& out) const;
     void applyValues(const reflect::Type& type, void* instance, const ValueMap& values) const;
 
+    // actions, for menus and keys
+    struct Action {
+        const char* name = nullptr;
+        ImGuiKeyChord keys = ImGuiKey_None;
+        void (Editor::* run)() = nullptr;
+        bool (Editor::* available)() const = nullptr;     // null is always
+    };
+
+    using Actions = std::vector<Action>;
+
+    static const Actions PROJECT_ACTIONS;
+    static const Actions SCENE_ACTIONS;
+    static const Actions EDIT_ACTIONS;
+    static const Actions PLAY_ACTIONS;
+    static const Actions ENTITY_ACTIONS;     // on selected entity
+    static const Actions PREFAB_ACTIONS;
+    static const Actions FOLDER_ACTIONS;
+    static const Actions ENTRY_ACTIONS;      // on selected file
+    static const Actions REVEAL_ACTIONS;
+
+    static std::string getKeysText(ImGuiKeyChord keys);
+    bool isAvailable(const Action& action) const;
+    void drawActions(const Actions& actions);
+    void listenActions(const Actions& actions, ImGuiInputFlags route = ImGuiInputFlags_RouteFocused);     // focused panel only
+
+    // scene file
+    void newScene();
+    void openScene();
+    void saveCurrentScene();
+    void saveSceneAs();
+    void saveScene(const std::string& key);
+    void requestScene(const std::string& key);
+    void openSceneBrowser(BulletRender::interface::BrowserMode mode);
+    void drawSceneBrowser();
+
+    // asks about unsaved scene first
+    void leaveScene(std::function<void()> next);
+    void drawUnsaved();
+    void quit();
+
+    // history
+    void recordEdits();
+    void restoreScene(const std::string& key);
+    void undo();
+    void redo();
+    bool isEditing() const { return !isPlaying(); }
+    bool canUndo() const { return isEditing() && m_history.canUndo(); }
+    bool canRedo() const { return isEditing() && m_history.canRedo(); }
+
     // project forms
     void openForm(bool& open);
+    void openSettings() { openForm(m_settingsOpen); }
+    void openBuild() { openForm(m_buildOpen); }
+    void closeForms();
     void drawSettings();
     void drawBuild();
     void applySettings();
 
     // entities
-    std::vector<ecs::Entity> getChildren(ecs::Entity entity) const;
     ecs::Entity spawnEntity(Preset preset);
     ecs::Entity spawnPrefab(const std::string& key, ecs::Entity parent);
     void createEntity(Preset preset);
     void fillNewScene();
     void destroyEntity(ecs::Entity entity);
-    void collectSubtree(ecs::Entity entity, std::vector<ecs::Entity>& out) const;
     void destroySubtree(ecs::Entity entity);
     void addComponent(ecs::Entity entity, const reflect::Type& type);
     void removeComponent(ecs::Entity entity, std::type_index type);
     void applyCommands();
     void syncBody(ecs::Entity entity);
     void syncCollider(ecs::Entity entity);
+
+    // selection, with children
+    bool hasSelection() const { return m_world.isAlive(m_selection); }
+    scene::Node getSelectionTree() const;
+    void pasteEntities(scene::Node entities);     // beside selection
+    void cutSelection();
+    void copySelection() { m_clipboard = getSelectionTree(); }
+    void pasteClipboard() { pasteEntities(m_clipboard); }
+    bool hasClipboard() const { return !m_clipboard.isEmpty(); }
+    void duplicateSelection() { pasteEntities(getSelectionTree()); }
+    void destroySelection() { destroyEntity(m_selection); }
+    void saveSelectionAsPrefab() { m_pendingPrefab = m_selection; }
+
+    // explorer
+    void drawEntry(const project::Entry& entry, bool last);
+    void acceptEntryDrop(const std::string& folder);
+    void drawEntryForms();
+    void applyEntryCommands();
+    void followEntry(const std::string& from, const std::string& to);     // after move on disk
+    void forgetEntry(const std::string& key);                             // after delete from disk
+
+    bool hasEntry() const { return !m_explorerSelection.empty(); }
+    bool canChangeEntry() const;
+    bool isEntryFolder() const;
+    std::string getEntryFolder() const;     // selected or parent
+    void drawEntryMenu();
+    void openEntry();
+    void toggleEntry(const std::string& folder);
+    void revealEntry();
+    void askNewFolder();
+    void askEntryRename();
+    void askEntryDelete() { m_entryDelete = m_explorerSelection; }
 
     ecs::World& m_world;
     scene::SceneController& m_scenes;
@@ -211,9 +285,14 @@ private:
 
     Mode m_mode = Mode::Edit;
     std::vector<ModeListener> m_modeListeners;
-    scene::Node m_snapshot;     // world before play
+    scene::Node m_clipboard;       // outlives scene
+    std::string m_editedScene;     // key before play
 
-    BulletRender::interface::BrowserState m_sceneBrowser{.extensions = {SCENE_EXTENSION}};
+    History m_history;
+    bool m_edited = false;             // recorded next frame
+    std::function<void()> m_leave;     // waits for answer
+
+    BulletRender::interface::BrowserState m_sceneBrowser{.extensions = {scene::SCENE_EXTENSION}};
 
     // project forms, one at time
     project::Settings m_settings;     // edited copy
@@ -221,13 +300,14 @@ private:
     bool m_settingsOpen = false;
     bool m_buildOpen = false;
     BulletRender::interface::AssetFieldState m_iconSlot{.browser = {.title = "Choose Icon", .extensions = {".png", ".jpg", ".jpeg"}}};
-    BulletRender::interface::AssetFieldState m_mainSceneSlot{.browser = {.title = "Choose Scene", .extensions = {SCENE_EXTENSION}}};
+    BulletRender::interface::AssetFieldState m_mainSceneSlot{.browser = {.title = "Choose Scene", .extensions = {scene::SCENE_EXTENSION}}};
 
     std::unordered_map<std::string, BulletRender::interface::AssetFieldState> m_assetPaths;
 
     // queued, applied after world walk
     std::vector<Preset> m_pendingCreate;
     std::vector<std::pair<std::string, ecs::Entity>> m_pendingInstance;     // prefab, parent
+    std::vector<std::pair<scene::Node, ecs::Entity>> m_pendingPaste;        // entities, parent
     std::vector<ecs::Entity> m_pendingDestroy;
     ecs::Entity m_pendingPrefab = ecs::INVALID_ENTITY;
     std::vector<std::pair<ecs::Entity, const reflect::Type*>> m_pendingAdd;
@@ -244,7 +324,19 @@ private:
     // explorer
     std::unordered_set<std::string> m_opened;
     std::string m_explorerSelection;
-    std::pair<std::string, std::string> m_pendingMove;     // key, target folder
+
+    struct Move {
+        std::string key;
+        std::string folder;
+        std::string name;
+    };
+
+    Move m_pendingMove;
+    std::string m_entryName;          // typed in form
+    std::string m_entryExtension;     // kept by rename
+    bool m_renameOpen = false;
+    bool m_folderOpen = false;
+    std::string m_entryDelete;        // waits for answer
     std::string m_pendingDelete;
 
     std::string m_consoleText;

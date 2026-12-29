@@ -25,6 +25,8 @@ constexpr const char* CIRCLE_KEY = "circle:0.5,32";
 // quad with picture proportions
 std::string quadKey(const glm::vec2& size);
 
+inline constexpr const char* MODEL_EXTENSION = ".obj";
+
 std::string materialKey(const std::string& modelKey);      // model.obj -> model.mtl
 
 void registerLoaders();

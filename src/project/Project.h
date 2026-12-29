@@ -51,12 +51,20 @@ public:
     std::vector<std::string> getKeys(std::string_view extension) const;     // tree order, empty extension for all
     std::vector<std::string> poll(float dt);                                // rescan on change, returns stale keys
 
-    // rescan on success
-    bool move(const std::string& key, const std::string& folder);
+    // new key, empty on failure
+    std::string createFolder(const std::string& folder, const std::string& name);
+    std::string move(const std::string& key, const std::string& folder, const std::string& name);     // references follow
     bool remove(const std::string& key);
+
+    // key if it moves
+    bool canPlace(const std::string& folder, const std::string& name, const std::string& key = {}) const;
+    bool holdsProject(const std::string& key) const;     // project file inside
 
 private:
     Project() = default;
+
+    void relocateReferences(const std::string& from, const std::string& to);
+    void reportScripts(const std::string& from, bool folder) const;
 
     Project(const Project&) = delete;
     Project& operator=(const Project&) = delete;

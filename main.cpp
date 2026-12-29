@@ -18,7 +18,6 @@
 #include "app/Runtime.h"
 #include "ecs/Ecs.h"
 #include "ecs/systems/DebugDrawSystem.h"
-#include "ecs/systems/InputSystem.h"
 #include "ecs/systems/PickSystem.h"
 #include "interface/Editor.h"
 #include "interface/Launcher.h"
@@ -93,7 +92,8 @@ int main()
         app::Scheduler& scheduler = app.getScheduler();
 
         scheduler.add(app::Phase::PreUpdate, [&editor](const app::FrameContext& frame) {
-            if (editor.isSceneFocused())
+            // cmd+s is not step back
+            if (editor.isSceneFocused() && !ImGui::GetIO().KeyCtrl)
             {
                 editor.getCamera().update(frame.deltaTime);
             }
@@ -112,13 +112,6 @@ int main()
         scheduler.add(app::Phase::Render, [&debugDrawSystem, &editor, &runtime](const app::FrameContext& frame) {
             debugDrawSystem.draw(*frame.world, editor.getSelection(), runtime.getPhysics().getContacts());
         }, 10, "debug draw");
-
-        // input
-        ecs::systems::InputSystem inputSystem;
-
-        inputSystem.bind(br::utils::InputKey::ESCAPE, []() {
-            br::app::Window::setShouldClose(true);
-        });
 
         // loop
         br::interface::ImGuiLayer interfaceLayer(true);
