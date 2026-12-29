@@ -4,6 +4,8 @@
 
 #include "FileSystem.h"
 
+#include "utils/File.h"
+
 #include <filesystem>
 
 #ifdef __APPLE__
@@ -15,7 +17,7 @@
 namespace BulletEngine {
 namespace files {
 
-std::string getExecutableFolder()
+static std::filesystem::path getExecutableFolder()
 {
 #ifdef __APPLE__
     uint32_t size = 0;
@@ -25,28 +27,48 @@ std::string getExecutableFolder()
     std::string path(size, '\0');
     _NSGetExecutablePath(path.data(), &size);
 
-    return std::filesystem::canonical(path.c_str(), error).parent_path().string();
+    return std::filesystem::canonical(path.c_str(), error).parent_path();
 #elif defined(_WIN32)
     std::wstring path(32768, L'\0');     // longest possible
     path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
 
-    return std::filesystem::path(path).parent_path().string();
+    return std::filesystem::path(path).parent_path();
 #else
     std::error_code error;
-    return std::filesystem::read_symlink("/proc/self/exe", error).parent_path().string();
+    return std::filesystem::read_symlink("/proc/self/exe", error).parent_path();
 #endif
 }
 
-std::string getGameFolder()
+static bool isBundled([[maybe_unused]] const std::filesystem::path& folder)
+{
+#ifdef __APPLE__
+    return folder.filename() == "MacOS" && folder.parent_path().filename() == "Contents";
+#else
+    return false;
+#endif
+}
+
+std::string getResourceFolder()
 {
     const std::filesystem::path folder = getExecutableFolder();
 
-#ifdef __APPLE__
-    if (folder.filename() == "MacOS" && folder.parent_path().filename() == "Contents")
-    {
-        return (folder.parent_path() / "Resources").string();
-    }
-#endif
+    return (isBundled(folder) ? folder.parent_path() / "Resources" : folder).string();
+}
+
+std::string getApplicationFolder()
+{
+    const std::filesystem::path folder = getExecutableFolder();
+
+    // Name.app/Contents/MacOS
+    return (isBundled(folder) ? folder.parent_path().parent_path().parent_path() : folder).string();
+}
+
+std::string getConfigFolder()
+{
+    const std::filesystem::path folder = std::filesystem::path(BulletRender::utils::getHomeFolder()) / ".config" / "BulletEngine";
+
+    std::error_code error;
+    std::filesystem::create_directories(folder, error);
 
     return folder.string();
 }

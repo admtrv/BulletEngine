@@ -7,8 +7,8 @@
 #include "interface/elements/Fonts.h"
 #include "interface/elements/Theme.h"
 #include "assets/Registry.h"
-#include "build/Builder.h"
 #include "ecs/Components.h"
+#include "files/FileSystem.h"
 #include "project/Project.h"
 #include "scene/Serializer.h"
 
@@ -16,19 +16,21 @@
 #include "imgui_internal.h"
 
 #include <cmath>
-#include <cstdio>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
-#include <vector>
 
 namespace BulletEngine {
 namespace interface {
 
+namespace fs = std::filesystem;
+
 constexpr const char* DOCK_ID = "EngineDockSpace";
+constexpr const char* LAYOUT_FILE = "layout.ini";
+constexpr const char* PANELS_ENTRY = "Panels";
 constexpr float SIDE_PANEL_FRACTION = 0.20f;
 constexpr float CONSOLE_PANEL_FRACTION = 0.25f;
 constexpr float VIEW_SPLIT_FRACTION = 0.5f;
-constexpr float NAME_FIELD_CHARS = 12.0f;     // in font sizes
 
 // default scene view
 constexpr glm::vec3 EDITOR_CAMERA_POSITION{0.0f, 5.0f, 6.0f};
@@ -37,6 +39,15 @@ constexpr float EDITOR_CAMERA_PITCH = -35.0f;
 constexpr float EDITOR_CAMERA_FOV = 60.0f;
 constexpr float EDITOR_CAMERA_SPEED = 3.0f;
 constexpr float EDITOR_CAMERA_NEAR = 0.1f;
+
+const Editor::Panel Editor::PANELS[] = {
+    {SCENE_PANEL, &Editor::m_showScene},
+    {GAME_PANEL, &Editor::m_showGame},
+    {HIERARCHY_PANEL, &Editor::m_showHierarchy},
+    {INSPECTOR_PANEL, &Editor::m_showInspector},
+    {CONSOLE_PANEL, &Editor::m_showConsole},
+    {EXPLORER_PANEL, &Editor::m_showExplorer}
+};
 
 Editor::Editor(ecs::World& world, scene::SceneController& scenes, ecs::systems::PhysicsSystem& physics, ecs::systems::DebugDrawSystem& debugDraw)
     : m_world(world), m_scenes(scenes), m_physics(physics), m_debugDraw(debugDraw),
@@ -51,10 +62,12 @@ BulletRender::scene::Camera& Editor::getCamera()
 
 void Editor::beforeFrame()
 {
-    if (!m_themeApplied)
+    if (!m_prepared)
     {
+        m_prepared = true;
+
         BulletRender::interface::Theme::apply();
-        m_themeApplied = true;
+        restoreLayout();
     }
 
     BulletRender::interface::Fonts::apply();
@@ -70,6 +83,9 @@ void Editor::draw()
     drawInspector();
     drawConsole();
     drawExplorer();
+    drawSettings();
+    drawBuild();
+    drawSceneBrowser();
 
     if (m_focusPanel)
     {
@@ -78,6 +94,46 @@ void Editor::draw()
     }
 
     applyCommands();
+}
+
+void Editor::restoreLayout()
+{
+    m_layoutPath = (fs::path(files::getConfigFolder()) / LAYOUT_FILE).string();
+    ImGui::GetIO().IniFilename = m_layoutPath.c_str();
+
+    // imgui keeps no closed panels
+    ImGuiSettingsHandler handler;
+    handler.TypeName = PANELS_ENTRY;
+    handler.TypeHash = ImHashStr(PANELS_ENTRY);
+    handler.UserData = this;
+
+    handler.ReadOpenFn = [](ImGuiContext*, ImGuiSettingsHandler* self, const char*) { return self->UserData; };
+
+    handler.ReadLineFn = [](ImGuiContext*, ImGuiSettingsHandler*, void* entry, const char* line) {
+        const std::string_view text = line;
+        const size_t split = text.find('=');
+
+        for (const Panel& panel : PANELS)
+        {
+            if (split != std::string_view::npos && text.substr(0, split) == panel.name)
+            {
+                static_cast<Editor*>(entry)->*panel.shown = text.substr(split + 1) == "1";
+            }
+        }
+    };
+
+    handler.WriteAllFn = [](ImGuiContext*, ImGuiSettingsHandler* self, ImGuiTextBuffer* out) {
+        out->appendf("[%s][Shown]\n", PANELS_ENTRY);
+
+        for (const Panel& panel : PANELS)
+        {
+            out->appendf("%s=%d\n", panel.name, static_cast<Editor*>(self->UserData)->*panel.shown ? 1 : 0);
+        }
+
+        out->append("\n");
+    };
+
+    ImGui::AddSettingsHandler(&handler);
 }
 
 void Editor::drawDockSpace()
@@ -106,11 +162,14 @@ void Editor::drawDockSpace()
     const ImGuiDockNodeFlags dockFlags =
         ImGuiDockNodeFlags_PassthruCentralNode | static_cast<ImGuiDockNodeFlags>(ImGuiDockNodeFlags_NoCloseButton);
 
+    // no node on first run
+    const bool fresh = m_layoutReset || !ImGui::DockBuilderGetNode(dockId);
+
     ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f), dockFlags);
 
-    if (!m_layoutBuilt)
+    if (fresh)
     {
-        m_layoutBuilt = true;
+        m_layoutReset = false;
         buildLayout(dockId);
     }
 
@@ -150,16 +209,6 @@ void Editor::openPanel(bool& shown, const char* name)
     m_focusPanel = name;
 }
 
-std::string Editor::sceneName() const
-{
-    if (m_scenes.getKey().empty())
-    {
-        return SCENE_DEFAULT_NAME;
-    }
-
-    return m_scenes.getKey().substr(0, m_scenes.getKey().size() - std::string_view(SCENE_EXTENSION).size());
-}
-
 void Editor::saveScene(const std::string& key)
 {
     if (!scene::save(m_world, project::Project::instance().getPath(key)))
@@ -186,150 +235,71 @@ void Editor::savePrefab(ecs::Entity entity)
     project::Project::instance().rescan();
 }
 
-void Editor::drawProjectMenu()
+void Editor::openForm(bool& open)
 {
-    project::Project& project = project::Project::instance();
-    project::Settings settings = project.getSettings();
+    open = true;
 
-    if (ImGui::BeginMenu("Name"))
-    {
-        if (ImGui::IsWindowAppearing())
-        {
-            std::snprintf(m_projectName, sizeof(m_projectName), "%s", settings.name.c_str());
-        }
-
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * NAME_FIELD_CHARS);
-
-        if (ImGui::InputText("##name", m_projectName, sizeof(m_projectName), ImGuiInputTextFlags_EnterReturnsTrue) && m_projectName[0])
-        {
-            settings.name = m_projectName;
-            project.setSettings(settings);
-
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::EndMenu();
-    }
-
-    if (ImGui::BeginMenu("Game"))
-    {
-        if (ImGui::BeginMenu("Mode"))
-        {
-            static const project::Mode MODES[] = {project::Mode::Mode2D, project::Mode::Mode3D};
-
-            for (project::Mode mode : MODES)
-            {
-                if (ImGui::MenuItem(project::toString(mode), nullptr, mode == settings.mode))
-                {
-                    settings.mode = mode;
-                    project.setSettings(settings);
-                }
-            }
-
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("Start Scene"))
-        {
-            const std::vector<std::string> scenes = project.getKeys(SCENE_EXTENSION);
-
-            if (scenes.empty())
-            {
-                ImGui::TextDisabled("No scenes");
-            }
-
-            for (const std::string& key : scenes)
-            {
-                if (ImGui::MenuItem(key.c_str(), nullptr, key == settings.startScene))
-                {
-                    settings.startScene = key;
-                    project.setSettings(settings);
-                }
-            }
-
-            ImGui::EndMenu();
-        }
-
-        ImGui::EndMenu();
-    }
-
-    if (ImGui::BeginMenu("Window"))
-    {
-        if (ImGui::BeginMenu("Resolution"))
-        {
-            for (const project::Resolution& resolution : project::RESOLUTIONS)
-            {
-                const std::string label = std::to_string(resolution.width) + " x " + std::to_string(resolution.height);
-
-                if (ImGui::MenuItem(label.c_str(), nullptr, resolution == settings.resolution))
-                {
-                    settings.resolution = resolution;
-                    project.setSettings(settings);
-                }
-            }
-
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::MenuItem("Fullscreen", nullptr, settings.fullscreen))
-        {
-            settings.fullscreen = !settings.fullscreen;
-            project.setSettings(settings);
-        }
-
-        ImGui::EndMenu();
-    }
-
-    if (ImGui::BeginMenu("Build"))
-    {
-        drawBuildMenu();
-        ImGui::EndMenu();
-    }
+    m_settings = project::Project::instance().getSettings();
+    m_iconSlot.error.clear();
+    m_mainSceneSlot.error.clear();
 }
 
-void Editor::drawBuildMenu()
+void Editor::drawProjectMenu()
 {
-    project::Project& project = project::Project::instance();
-    project::Settings settings = project.getSettings();
-
-    const build::Target& target = build::findTarget(settings.platform);
-
-    if (ImGui::BeginMenu("Platform"))
+    if (ImGui::MenuItem("Settings"))
     {
-        for (const build::Target& entry : build::TARGETS)
-        {
-            if (ImGui::MenuItem(entry.name, nullptr, &entry == &target))
-            {
-                settings.platform = entry.name;
-                project.setSettings(settings);
-            }
-        }
-
-        ImGui::EndMenu();
+        openForm(m_settingsOpen);
     }
-
-    if (ImGui::BeginMenu("Configuration"))
-    {
-        static const project::Configuration CONFIGURATIONS[] = {project::Configuration::Release, project::Configuration::Debug};
-
-        for (project::Configuration configuration : CONFIGURATIONS)
-        {
-            if (ImGui::MenuItem(project::toString(configuration), nullptr, configuration == settings.configuration))
-            {
-                settings.configuration = configuration;
-                project.setSettings(settings);
-            }
-        }
-
-        ImGui::EndMenu();
-    }
-
-    ImGui::Separator();
 
     if (ImGui::MenuItem("Build"))
     {
-        openPanel(m_showConsole, CONSOLE_PANEL);
-        build::exportGame(project, target);
+        openForm(m_buildOpen);
+    }
+}
+
+void Editor::openSceneBrowser(BulletRender::interface::BrowserMode mode)
+{
+    const project::Project& project = project::Project::instance();
+    const fs::path current = m_scenes.getKey();
+
+    m_sceneBrowser.mode = mode;
+    m_sceneBrowser.title = mode == BulletRender::interface::BrowserMode::Save ? "Save Scene" : "Open Scene";
+    m_sceneBrowser.name = current.empty() ? SCENE_DEFAULT_NAME : current.stem().string();
+    m_sceneBrowser.chosen = current.empty() ? std::string{} : project.getPath(m_scenes.getKey());
+    m_sceneBrowser.root = project.getRoot();
+    m_sceneBrowser.open = true;
+
+    // current scene visible at once
+    for (fs::path folder = current.parent_path(); !folder.empty(); folder = folder.parent_path())
+    {
+        m_sceneBrowser.opened.insert(project.getPath(folder.generic_string()));
+    }
+}
+
+void Editor::drawSceneBrowser()
+{
+    std::string picked;
+
+    if (!BulletRender::interface::fileBrowser(m_sceneBrowser, picked))
+    {
+        return;
+    }
+
+    const std::string key = project::Project::instance().getKey(picked);
+
+    if (key.empty())
+    {
+        std::cerr << "scene outside of project: " << picked << '\n';
+        return;
+    }
+
+    if (m_sceneBrowser.mode == BulletRender::interface::BrowserMode::Save)
+    {
+        saveScene(key);
+    }
+    else if (key != m_scenes.getKey())
+    {
+        m_scenes.request(key);
     }
 }
 
@@ -340,24 +310,9 @@ void Editor::drawSceneMenu()
         m_pendingClear = true;
     }
 
-    if (ImGui::BeginMenu("Open"))
+    if (ImGui::MenuItem("Open"))
     {
-        const std::vector<std::string> scenes = project::Project::instance().getKeys(SCENE_EXTENSION);
-
-        if (scenes.empty())
-        {
-            ImGui::TextDisabled("No scenes");
-        }
-
-        for (const std::string& key : scenes)
-        {
-            if (ImGui::MenuItem(key.c_str()) && key != m_scenes.getKey())
-            {
-                m_scenes.request(key);
-            }
-        }
-
-        ImGui::EndMenu();
+        openSceneBrowser(BulletRender::interface::BrowserMode::Open);
     }
 
     ImGui::Separator();
@@ -368,27 +323,9 @@ void Editor::drawSceneMenu()
         saveScene(m_scenes.getKey());
     }
 
-    if (ImGui::BeginMenu("Save As"))
+    if (ImGui::MenuItem("Save As"))
     {
-        if (ImGui::IsWindowAppearing())
-        {
-            std::snprintf(m_sceneName, sizeof(m_sceneName), "%s", sceneName().c_str());
-        }
-
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * NAME_FIELD_CHARS);
-
-        const bool entered = ImGui::InputText("##name", m_sceneName, sizeof(m_sceneName),
-                                              ImGuiInputTextFlags_EnterReturnsTrue);
-
-        ImGui::SameLine();
-
-        if ((ImGui::Button("Save") || entered) && m_sceneName[0])
-        {
-            saveScene(m_sceneName + std::string(SCENE_EXTENSION));
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::EndMenu();
+        openSceneBrowser(BulletRender::interface::BrowserMode::Save);
     }
 }
 
@@ -499,47 +436,24 @@ void Editor::drawMenuBar()
 
         if (ImGui::BeginMenu("Windows"))
         {
-            if (ImGui::MenuItem(SCENE_PANEL))
+            for (const Panel& panel : PANELS)
             {
-                openPanel(m_showScene, SCENE_PANEL);
-            }
-
-            if (ImGui::MenuItem(GAME_PANEL))
-            {
-                openPanel(m_showGame, GAME_PANEL);
-            }
-
-            if (ImGui::MenuItem(HIERARCHY_PANEL))
-            {
-                openPanel(m_showHierarchy, HIERARCHY_PANEL);
-            }
-
-            if (ImGui::MenuItem(INSPECTOR_PANEL))
-            {
-                openPanel(m_showInspector, INSPECTOR_PANEL);
-            }
-
-            if (ImGui::MenuItem(CONSOLE_PANEL))
-            {
-                openPanel(m_showConsole, CONSOLE_PANEL);
-            }
-
-            if (ImGui::MenuItem(EXPLORER_PANEL))
-            {
-                openPanel(m_showExplorer, EXPLORER_PANEL);
+                if (ImGui::MenuItem(panel.name))
+                {
+                    openPanel(this->*panel.shown, panel.name);
+                }
             }
 
             ImGui::Separator();
 
             if (ImGui::MenuItem("Reset"))
             {
-                m_showScene = true;
-                m_showGame = true;
-                m_showHierarchy = true;
-                m_showInspector = true;
-                m_showConsole = true;
-                m_showExplorer = true;
-                m_layoutBuilt = false;
+                for (const Panel& panel : PANELS)
+                {
+                    this->*panel.shown = true;
+                }
+
+                m_layoutReset = true;
             }
 
             ImGui::EndMenu();

@@ -4,9 +4,11 @@
 
 #include "Bundle.h"
 
+#include <cstdint>
 #include <format>
 #include <fstream>
 #include <stdexcept>
+#include <vector>
 
 #ifdef __APPLE__
 #include <spawn.h>
@@ -27,21 +29,43 @@ constexpr const char* INFO = R"(<?xml version="1.0" encoding="UTF-8"?>
 <dict>
     <key>CFBundleExecutable</key>
     <string>{0}</string>
-    <key>CFBundleIdentifier</key>
+    <key>CFBundleIconFile</key>
     <string>{1}</string>
+    <key>CFBundleIdentifier</key>
+    <string>{2}</string>
     <key>CFBundleName</key>
     <string>{0}</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>{3}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>{3}</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>{4}</string>
 </dict>
 </plist>
 )";
+
+constexpr const char* ICON_FILE = "Icon.icns";
+constexpr uint32_t ICON_HEADER_SIZE = 8;
+
+struct IconSlot {
+    const char* type;
+    int size;
+};
+
+// png ones only
+constexpr IconSlot ICON_SLOTS[] = {
+    {"ic11", 32},
+    {"ic12", 64},
+    {"ic07", 128},
+    {"ic13", 256},
+    {"ic14", 512},
+    {"ic10", 1024}
+};
 
 static std::string escapeXml(const std::string& text)
 {
@@ -61,36 +85,50 @@ static std::string escapeXml(const std::string& text)
     return escaped;
 }
 
-// ascii only allowed, rest as hex, keeps names distinct
-static std::string toIdentifier(const std::string& name)
+// big endian
+static std::string toBytes(uint32_t value)
 {
-    std::string identifier = "com.bulletengine.";
-
-    for (const unsigned char c : name)
-    {
-        const bool plain = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-        identifier += plain ? std::string(1, static_cast<char>(c)) : std::format("-{:02x}", c);
-    }
-
-    return identifier;
+    return {static_cast<char>(value >> 24), static_cast<char>(value >> 16), static_cast<char>(value >> 8), static_cast<char>(value)};
 }
 
-Bundle::Bundle(const fs::path& folder, const std::string& name) : m_name(name), m_root(folder / (name + ".app")) {}
-
-void Bundle::writeInfo() const
+static void writeFile(const fs::path& path, const std::string& content)
 {
-    const fs::path path = m_root / "Contents" / "Info.plist";
-    const std::string name = escapeXml(m_name);
-    const std::string identifier = toIdentifier(m_name);
-
-    std::ofstream file(path, std::ios::trunc);
-    file << std::vformat(INFO, std::make_format_args(name, identifier));
+    std::ofstream file(path, std::ios::binary);
+    file << content;
     file.close();
 
     if (!file)
     {
         throw std::runtime_error("write failed: " + path.string());
     }
+}
+
+Bundle::Bundle(const fs::path& folder, const std::string& name) : m_name(name), m_root(folder / (name + ".app")) {}
+
+void Bundle::writeInfo(const project::Settings& settings) const
+{
+    const std::string name = escapeXml(m_name);
+    const std::string identifier = escapeXml(settings.identifier);
+    const std::string version = escapeXml(settings.version);
+    const std::string copyright = settings.author.empty() ? "" : "© " + escapeXml(settings.author);
+
+    writeFile(m_root / "Contents" / "Info.plist", std::format(INFO, name, ICON_FILE, identifier, version, copyright));
+}
+
+// header | type, size, png per slot
+void Bundle::writeIcon(const BulletRender::utils::Image& icon) const
+{
+    std::string slots;
+
+    for (const IconSlot& slot : ICON_SLOTS)
+    {
+        const std::vector<unsigned char> picture = BulletRender::utils::encodePng(BulletRender::utils::fitImage(icon, slot.size));
+
+        slots += slot.type + toBytes(ICON_HEADER_SIZE + picture.size());
+        slots.append(picture.begin(), picture.end());
+    }
+
+    writeFile(getResources() / ICON_FILE, "icns" + toBytes(ICON_HEADER_SIZE + slots.size()) + slots);
 }
 
 #ifdef __APPLE__

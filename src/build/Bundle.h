@@ -4,6 +4,10 @@
 
 #pragma once
 
+#include "project/Settings.h"
+
+#include "utils/Image.h"
+
 #include <filesystem>
 #include <string>
 
@@ -18,8 +22,9 @@ public:
     std::filesystem::path getBinaries() const { return m_root / "Contents" / "MacOS"; }
     std::filesystem::path getResources() const { return m_root / "Contents" / "Resources"; }
 
-    void writeInfo() const;
-    bool sign() const;     // last, seals content, false if not on macos
+    void writeInfo(const project::Settings& settings) const;
+    void writeIcon(const BulletRender::utils::Image& icon) const;
+    bool sign() const;     // last, false if not on macos
 
 private:
     std::string m_name;

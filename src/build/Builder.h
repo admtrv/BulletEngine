@@ -16,7 +16,11 @@ struct Target {
     const char* id;     // template and output folder
     const char* extension;
     bool bundle;
+
+    bool operator==(const Target& other) const = default;
 };
+
+inline const char* toString(const Target& target) { return target.name; }
 
 inline constexpr Target TARGETS[] = {
     {"Linux x86_64", "Linux-x86_64", "", false},

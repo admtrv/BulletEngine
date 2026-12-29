@@ -37,12 +37,13 @@ public:
     static bool create(const std::string& folder, const Settings& settings);
 
     const Settings& getSettings() const { return m_settings; }
-    bool setSettings(const Settings& settings);
+    bool setSettings(const Settings& settings);     // empty required ones ignored
 
     const std::string& getRoot() const { return m_root; }
     const std::string& getProjectKey() const { return m_projectKey; }
     const std::string& getName() const { return m_settings.name; }
     std::string getPath(const std::string& key) const;     // key -> absolute path
+    std::string getKey(const std::string& path) const;     // absolute path -> key
 
     // tree
     const Entry& getTree() const { return m_tree; }

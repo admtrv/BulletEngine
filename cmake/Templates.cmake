@@ -1,6 +1,6 @@
 # Templates.cmake
 
-# game executable per configuration, exporter copies it
+# game executable per configuration
 include(ExternalProject)
 
 function(add_templates TARGET RUNTIME PLATFORM)

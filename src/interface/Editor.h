@@ -11,6 +11,7 @@
 
 #include "interface/elements/TreeView.h"
 #include "interface/elements/Widgets.h"
+#include "project/Settings.h"
 #include "reflect/Value.h"
 #include "scene/Archive.h"
 #include "render/buffers/FrameBuffer.h"
@@ -110,7 +111,7 @@ public:
     void addGamePass(std::shared_ptr<BulletRender::render::IRenderPass> pass) { m_gamePasses.push_back(std::move(pass)); }
 
     // scenes
-    void openStartScene();
+    void openMainScene();
 
     // play mode
     bool isPlaying() const { return m_mode == Mode::Play; }
@@ -132,17 +133,18 @@ public:
 
 private:
     // layout
+    void restoreLayout();     // before first frame
     void drawDockSpace();
     void buildLayout(unsigned dockId);
 
     // panels
     void openPanel(bool& shown, const char* name);
-    std::string sceneName() const;
     void saveScene(const std::string& key);
     void savePrefab(ecs::Entity entity);
     void drawProjectMenu();
-    void drawBuildMenu();
     void drawSceneMenu();
+    void openSceneBrowser(BulletRender::interface::BrowserMode mode);
+    void drawSceneBrowser();
     void drawDebugMenu();
     void drawEditorMenu();
     void setMode(Mode mode);
@@ -169,12 +171,19 @@ private:
     bool drawRange(F fields, size_t count, void* instance, const char* first = nullptr);     // fields by value or pointer
 
     bool drawFields(const reflect::Type& type, void* instance, bool splitOwn = false, const char* first = nullptr);
+    bool drawAsset(const char* label, std::string& key, BulletRender::interface::AssetFieldState& slot);     // project files only
     bool drawValue(const reflect::Field& field, void* instance, const char* name);
     bool drawObjectType(const reflect::Field& field, void* instance, const reflect::Type* current);
 
     using ValueMap = std::unordered_map<std::string, reflect::Value>;
     void collectValues(const reflect::Type& type, const void* instance, ValueMap& out) const;
     void applyValues(const reflect::Type& type, void* instance, const ValueMap& values) const;
+
+    // project forms
+    void openForm(bool& open);
+    void drawSettings();
+    void drawBuild();
+    void applySettings();
 
     // entities
     std::vector<ecs::Entity> getChildren(ecs::Entity entity) const;
@@ -204,8 +213,15 @@ private:
     std::vector<ModeListener> m_modeListeners;
     scene::Node m_snapshot;     // world before play
 
-    char m_sceneName[128] = "";
-    char m_projectName[128] = "";
+    BulletRender::interface::BrowserState m_sceneBrowser{.extensions = {SCENE_EXTENSION}};
+
+    // project forms, one at time
+    project::Settings m_settings;     // edited copy
+    bool m_settingsEdited = false;
+    bool m_settingsOpen = false;
+    bool m_buildOpen = false;
+    BulletRender::interface::AssetFieldState m_iconSlot{.browser = {.title = "Choose Icon", .extensions = {".png", ".jpg", ".jpeg"}}};
+    BulletRender::interface::AssetFieldState m_mainSceneSlot{.browser = {.title = "Choose Scene", .extensions = {SCENE_EXTENSION}}};
 
     std::unordered_map<std::string, BulletRender::interface::AssetFieldState> m_assetPaths;
 
@@ -238,8 +254,18 @@ private:
     const char* m_focusPanel = nullptr;
     const reflect::Type* m_focusComponent = nullptr;
 
-    bool m_themeApplied = false;
-    bool m_layoutBuilt = false;
+    bool m_prepared = false;
+
+    // layout, kept between runs
+    struct Panel {
+        const char* name;
+        bool Editor::* shown;
+    };
+
+    static const Panel PANELS[];
+
+    std::string m_layoutPath;     // imgui holds pointer
+    bool m_layoutReset = false;
 
     struct EditorPass {
         std::shared_ptr<BulletRender::render::IRenderPass> pass;

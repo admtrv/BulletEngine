@@ -23,6 +23,7 @@
 #include "interface/Editor.h"
 #include "interface/Launcher.h"
 #include "io/Log.h"
+#include "project/Icon.h"
 #include "project/Project.h"
 
 #include <memory>
@@ -49,6 +50,8 @@ int main()
     {
         return -1;
     }
+
+    br::app::Window::setIcon(project::loadIcon());
 
     // scope, gl objects die before context
     {
@@ -139,7 +142,7 @@ int main()
             if (!opened)
             {
                 opened = true;
-                editor.openStartScene();
+                editor.openMainScene();
             }
 
             app.tick(dt);

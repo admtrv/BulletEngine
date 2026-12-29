@@ -4,7 +4,7 @@
 
 #include "Recent.h"
 
-#include "utils/File.h"
+#include "files/FileSystem.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -20,7 +20,7 @@ constexpr size_t MAX_PATHS = 10;
 
 static fs::path listPath()
 {
-    return fs::path(BulletRender::utils::getHomeFolder()) / ".config" / "BulletEngine" / "recent";
+    return fs::path(files::getConfigFolder()) / "recent";
 }
 
 Recent& Recent::instance()
@@ -65,12 +65,7 @@ void Recent::remove(const std::string& path)
 
 void Recent::write() const
 {
-    const fs::path path = listPath();
-
-    std::error_code error;
-    fs::create_directories(path.parent_path(), error);
-
-    std::ofstream file(path, std::ios::trunc);
+    std::ofstream file(listPath(), std::ios::trunc);
 
     for (const std::string& line : m_paths)
     {

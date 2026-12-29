@@ -12,7 +12,6 @@
 
 #include "imgui.h"
 
-#include <cstdio>
 #include <filesystem>
 
 namespace BulletEngine {
@@ -24,8 +23,9 @@ constexpr const char* LAUNCHER_TITLE = "Projects";
 constexpr const char* CREATE_TITLE = "New Project";
 constexpr const char* FIRST_SCENE = "Scene.scene";
 
+constexpr project::Mode MODES[] = {project::Mode::Mode2D, project::Mode::Mode3D};
+
 constexpr float CARD_HEIGHT = 28.0f;
-constexpr float FORM_WIDTH = 420.0f;
 
 bool Launcher::open(const std::string& path)
 {
@@ -58,25 +58,17 @@ void Launcher::drawBar()
         ImGui::EndMenuBar();
     }
 
-    if (m_browser.open)
+    std::string picked;
+
+    if (BulletRender::interface::fileBrowser(m_browser, picked))
     {
-        std::string picked;
-
-        if (BulletRender::interface::fileBrowser(m_browser.title, m_browser, picked))
-        {
-            m_browser.open = false;
-
-            if (!picked.empty())
-            {
-                open(picked);
-            }
-        }
+        open(picked);
     }
 }
 
 void Launcher::drawCard(const std::string& path)
 {
-    const float buttonWidth = ImGui::CalcTextSize("Delete").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    const float deleteWidth = BulletRender::interface::buttonWidth({"Delete"});
     const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
     const float padding = ImGui::GetStyle().FramePadding.x;
 
@@ -101,9 +93,9 @@ void Launcher::drawCard(const std::string& path)
 
     ImGui::EndDisabled();
 
-    ImGui::SetCursorScreenPos({corner.x + cardWidth - buttonWidth - spacing, corner.y});
+    ImGui::SetCursorScreenPos({corner.x + cardWidth - deleteWidth - spacing, corner.y});
 
-    if (ImGui::Button("Delete", {buttonWidth, CARD_HEIGHT}))
+    if (ImGui::Button("Delete", {deleteWidth, CARD_HEIGHT}))
     {
         m_pendingDelete = path;
     }
@@ -124,41 +116,35 @@ void Launcher::drawRecent()
 
 void Launcher::drawCreate()
 {
-    ImGui::SetNextWindowSize({FORM_WIDTH, 0.0f});
-
-    if (!ImGui::IsPopupOpen(CREATE_TITLE))
+    if (!BulletRender::interface::beginForm(CREATE_TITLE, &m_creating))
     {
-        ImGui::OpenPopup(CREATE_TITLE);
-    }
+        if (!m_creating)
+        {
+            m_error.clear();
+        }
 
-    if (!ImGui::BeginPopupModal(CREATE_TITLE, nullptr, ImGuiWindowFlags_NoResize))
-    {
         return;
     }
 
-    if (m_folderSlot.path[0] == '\0')
+    if (m_folderSlot.path.empty())
     {
-        std::snprintf(m_folderSlot.path, sizeof(m_folderSlot.path), "%s", BulletRender::utils::getHomeFolder().c_str());
+        m_folderSlot.path = BulletRender::utils::getHomeFolder();
     }
 
     BulletRender::interface::inputTextField("Name", m_name, sizeof(m_name));
 
-    if (BulletRender::interface::assetField("Folder", m_folderSlot.path, m_folderSlot.path[0] != '\0', m_folderSlot) == BulletRender::interface::AssetAction::Clear)
+    if (BulletRender::interface::assetField("Folder", m_folderSlot.path.c_str(), !m_folderSlot.path.empty(), m_folderSlot) == BulletRender::interface::AssetAction::Clear)
     {
-        m_folderSlot.path[0] = '\0';
+        m_folderSlot.path.clear();
     }
 
-    int mode = m_mode == project::Mode::Mode2D ? 0 : 1;
-    static const char* const MODES[] = {"2D", "3D"};
-
-    if (BulletRender::interface::comboField("Mode", mode, MODES, 2))
-    {
-        m_mode = mode == 0 ? project::Mode::Mode2D : project::Mode::Mode3D;
-    }
+    BulletRender::interface::comboField("Mode", m_mode, MODES);
 
     BulletRender::interface::errorText(m_error);
 
-    if (ImGui::Button("Cancel"))
+    const float actionWidth = BulletRender::interface::buttonWidth({"Cancel", "Create"});
+
+    if (ImGui::Button("Cancel", {actionWidth, 0.0f}))
     {
         m_creating = false;
         m_error.clear();
@@ -168,12 +154,13 @@ void Launcher::drawCreate()
 
     ImGui::SameLine();
 
-    if (ImGui::Button("Create") && m_name[0])
+    if (ImGui::Button("Create", {actionWidth, 0.0f}) && m_name[0])
     {
         project::Settings settings;
         settings.name = m_name;
-        settings.startScene = FIRST_SCENE;
+        settings.mainScene = FIRST_SCENE;
         settings.mode = m_mode;
+        settings.identifier = project::makeIdentifier(settings.name);
 
         const std::string folder = (fs::path(m_folderSlot.path) / settings.name).generic_string();
 

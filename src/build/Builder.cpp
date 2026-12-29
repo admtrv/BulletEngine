@@ -7,6 +7,7 @@
 #include "build/Bundle.h"
 #include "files/FileSystem.h"
 #include "files/Package.h"
+#include "project/Icon.h"
 
 #include <algorithm>
 #include <chrono>
@@ -46,6 +47,15 @@ const Target& findTarget(const std::string& name)
     return hostTarget();
 }
 
+// shipped inside editor or unpacked beside
+static fs::path findTemplate(const Target& target, const std::string& configuration)
+{
+    const fs::path folder = fs::path(TEMPLATE_FOLDER) / target.id / configuration;
+    const fs::path shipped = files::getResourceFolder() / folder;
+
+    return fs::exists(shipped) ? shipped : files::getApplicationFolder() / folder;
+}
+
 static void copyTemplate(const fs::path& source, const fs::path& output)
 {
     if (!fs::exists(source))
@@ -55,7 +65,7 @@ static void copyTemplate(const fs::path& source, const fs::path& output)
 
     fs::create_directories(output.parent_path());
 
-    // no overwrite, macos kills signed binary changed in place
+    // macos kills signed binary changed in place
     fs::remove(output);
     fs::copy_file(source, output);
 }
@@ -82,7 +92,7 @@ bool exportGame(const project::Project& project, const Target& target)
     const project::Settings& settings = project.getSettings();
     const std::string configuration = project::toString(settings.configuration);
 
-    const fs::path source = fs::path(files::getExecutableFolder()) / TEMPLATE_FOLDER / target.id / configuration;
+    const fs::path source = findTemplate(target, configuration);
     const fs::path output = fs::path(project.getRoot()) / project::BUILD_FOLDER / target.id / configuration;
 
     std::string name = settings.name;
@@ -106,7 +116,8 @@ bool exportGame(const project::Project& project, const Target& target)
         if (target.bundle)
         {
             std::cout << std::format("OK\n[3/{}] Bundle      ", steps);
-            bundle.writeInfo();
+            bundle.writeInfo(settings);
+            bundle.writeIcon(project::loadIcon(settings.icon));
 
             if (!bundle.sign())
             {

@@ -19,12 +19,13 @@ jobs:
 
     strategy:
       matrix:
-        # oldest runners, result needs same system or newer
+        # oldest runners, for older systems
         include:
           - platform: Linux-x86_64
             runner: ubuntu-24.04
           - platform: macOS-arm64
             runner: macos-15
+            bundle: .app
           - platform: Windows-x86_64
             runner: windows-2022
             shell: msys2 {0}
@@ -61,11 +62,12 @@ jobs:
           cmake --build build
           cmake --build build --target BulletEngineTemplates
 
-      # one root folder, archives unpack over each other
+      # archives unpack over each other
       - name: Package
         env:
           PLATFORM: ${{ matrix.platform }}
           EXTENSION: ${{ matrix.extension }}
+          EDITOR: BulletEngine${{ matrix.bundle || matrix.extension }}
           COPYFILE_DISABLE: 1
         run: |
           VERSION=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' src/Version.h)
@@ -79,7 +81,16 @@ jobs:
             fi
           }
 
-          cp "build/BulletEngine$EXTENSION" LICENSE.md stage/BulletEngine
+          cp -R "build/$EDITOR" LICENSE.md stage/BulletEngine
+
+          # before signature, it seals app
+          if [ "$RUNNER_OS" = macOS ]; then
+            cp -R build/templates "stage/BulletEngine/$EDITOR/Contents/Resources"
+            codesign --force --sign - "stage/BulletEngine/$EDITOR"
+          else
+            cp -R build/templates stage/BulletEngine
+          fi
+
           pack "BulletEngine-$VERSION-$PLATFORM" BulletEngine
 
           for CONFIGURATION in Release Debug; do

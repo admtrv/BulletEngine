@@ -37,6 +37,11 @@ struct Resolution {
     bool operator==(const Resolution& other) const = default;
 };
 
+inline std::string toString(const Resolution& resolution)
+{
+    return std::to_string(resolution.width) + " x " + std::to_string(resolution.height);
+}
+
 inline constexpr Resolution RESOLUTIONS[] = {
     {1280, 720},
     {1600, 900},
@@ -47,8 +52,14 @@ inline constexpr Resolution RESOLUTIONS[] = {
 
 struct Settings {
     std::string name;
-    std::string startScene;
+    std::string mainScene;
     Mode mode = Mode::Mode3D;
+
+    // application
+    std::string icon;     // engine logo if empty
+    std::string version = "1.0.0";
+    std::string identifier;
+    std::string author;
 
     // game window
     Resolution resolution{1280, 720};
@@ -58,6 +69,8 @@ struct Settings {
     std::string platform;
     Configuration configuration = Configuration::Release;
 };
+
+std::string makeIdentifier(const std::string& name);     // reverse domain
 
 bool writeSettings(const Settings& settings, const std::string& path);
 bool readSettings(Settings& settings, const std::string& key);

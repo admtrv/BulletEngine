@@ -32,7 +32,7 @@ BulletEngine \`$VERSION\` is a small but complete cross-platform 3D/2D game engi
 
 ## Templates
 
-Template is a prebuilt game executable, editor turns it into your game. Unpack the ones you need next to editor, archives already carry right folders:
+Template is a prebuilt game executable, editor turns it into your game. Editor comes with templates of its own platform. For other platforms unpack theirs next to editor, archives already carry right folders:
 
 \`\`\`
 BulletEngine/
@@ -50,8 +50,8 @@ BulletEngine/
 \`\`\`
 
 1. Open project in editor
-2. Pick \`Build > Platform\` and \`Build > Configuration\`
-3. Press \`Build > Build\`
+2. Open \`Project > Build\`, pick platform and configuration
+3. Press \`Build\`
 
 Game appears in project folder, under \`Build/<platform>/<configuration>\`. Every platform builds from any editor, macOS app is signed only when built on macOS. Linux and macOS games built on Windows need \`chmod +x\` on game executable.
 TEXT

@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <utility>
 
 namespace BulletEngine {
 namespace project {
@@ -76,6 +77,14 @@ static void scan(const fs::path& path, const fs::path& root, Entry& entry)
     std::sort(entry.children.begin(), entry.children.end(), byKind);
 }
 
+static void keepFilled(std::string& value, const std::string& saved)
+{
+    if (value.empty())
+    {
+        value = saved;
+    }
+}
+
 Project& Project::instance()
 {
     static Project project;
@@ -132,7 +141,7 @@ bool Project::create(const std::string& folder, const Settings& settings)
         return false;
     }
 
-    const fs::path scene = root / settings.startScene;
+    const fs::path scene = root / settings.mainScene;
     fs::create_directories(scene.parent_path(), error);
 
     ecs::World world;
@@ -146,7 +155,13 @@ bool Project::setSettings(const Settings& settings)
         return false;
     }
 
-    m_settings = settings;
+    const Settings saved = std::exchange(m_settings, settings);
+
+    // game cannot go without these
+    keepFilled(m_settings.name, saved.name);
+    keepFilled(m_settings.version, saved.version);
+    keepFilled(m_settings.identifier, saved.identifier);
+
     return writeSettings(m_settings, getPath(m_projectKey));
 }
 
@@ -175,6 +190,18 @@ std::string Project::getPath(const std::string& key) const
 
     // empty key is root
     return key.empty() ? m_root : (fs::path(m_root) / key).generic_string();
+}
+
+std::string Project::getKey(const std::string& path) const
+{
+    if (fs::path(path).is_relative())
+    {
+        return path;
+    }
+
+    const std::string key = fs::path(path).lexically_normal().lexically_relative(m_root).generic_string();
+
+    return key == "." || key.starts_with("..") ? std::string{} : key;
 }
 
 void Project::rescan()

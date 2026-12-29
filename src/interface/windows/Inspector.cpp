@@ -14,7 +14,6 @@
 
 #include "imgui.h"
 
-#include <cstdio>
 #include <iostream>
 
 #include <typeindex>
@@ -206,6 +205,42 @@ void Editor::syncCollider(ecs::Entity entity)
     collider->collider->place({position.x, position.y, position.z}, {rotation.w, rotation.x, rotation.y, rotation.z});
 }
 
+bool Editor::drawAsset(const char* label, std::string& key, BulletRender::interface::AssetFieldState& slot)
+{
+    const project::Project& project = project::Project::instance();
+
+    if (slot.browser.root.empty())
+    {
+        slot.browser.root = project.getRoot();
+    }
+
+    switch (BulletRender::interface::assetField(label, assets::toLabel(key).c_str(), !key.empty(), slot, ASSET_DRAG_TYPE))
+    {
+        case BulletRender::interface::AssetAction::Clear:
+            key.clear();
+            slot.error.clear();
+            return true;
+
+        case BulletRender::interface::AssetAction::Load:
+        {
+            const std::string picked = project.getKey(slot.path);
+
+            if (picked.empty())
+            {
+                slot.error = "outside of project " + slot.path;
+                return false;
+            }
+
+            key = picked;
+            slot.error.clear();
+            return true;
+        }
+
+        default:
+            return false;
+    }
+}
+
 bool Editor::drawValue(const reflect::Field& field, void* instance, const char* name)
 {
     const reflect::Value value = field.get(instance);
@@ -286,33 +321,17 @@ bool Editor::drawValue(const reflect::Field& field, void* instance, const char* 
             {
                 BulletRender::interface::AssetFieldState& slot = m_assetPaths[field.getName()];
 
-                if (slot.browser.root[0] == '\0')
+                if (drawAsset(name, v, slot))
                 {
-                    std::snprintf(slot.browser.root, sizeof(slot.browser.root), "%s",
-                                  project::Project::instance().getRoot().c_str());
-                }
+                    field.set(instance, v);
 
-                switch (BulletRender::interface::assetField(name, assets::toLabel(v).c_str(), !v.empty(), slot, ASSET_DRAG_TYPE))
-                {
-                    case BulletRender::interface::AssetAction::Clear:
-                        field.set(instance, std::string{});
-                        slot.error.clear();
-                        changed = true;
-                        break;
+                    // key kept only if asset loaded
+                    if (field.get(instance).get<std::string>() != v)
+                    {
+                        slot.error = "failed to load " + v;
+                    }
 
-                    case BulletRender::interface::AssetAction::Load:
-                        field.set(instance, std::string(slot.path));
-
-                        // key kept only if asset loaded
-                        slot.error = field.get(instance).get<std::string>() == slot.path
-                            ? std::string{}
-                            : "failed to load " + std::string(slot.path);
-
-                        changed = true;
-                        break;
-
-                    default:
-                        break;
+                    changed = true;
                 }
 
                 break;

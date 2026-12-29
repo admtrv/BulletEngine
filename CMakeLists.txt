@@ -33,7 +33,9 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 include(BulletRender/cmake/Sanitize.cmake)
+include(BulletRender/cmake/Embed.cmake)
 include(cmake/Templates.cmake)
+include(cmake/Bundle.cmake)
 
 # modules
 add_subdirectory(BulletRender)
@@ -49,9 +51,13 @@ file(GLOB_RECURSE EDITOR_SOURCES CONFIGURE_DEPENDS
 
 list(REMOVE_ITEM CORE_SOURCES ${EDITOR_SOURCES})
 
+# embedded logo
+set(ICON_CPP ${CMAKE_CURRENT_BINARY_DIR}/generated/Icon.cpp)
+embed(${ICON_CPP} "${CMAKE_CURRENT_SOURCE_DIR}/resources/Icon.png" project/Icon.h BulletEngine::project::builtinIcon)
+
 # core
 set(LIB_NAME ${PROJECT_NAME}Lib)
-add_library(${LIB_NAME} STATIC ${CORE_SOURCES})
+add_library(${LIB_NAME} STATIC ${CORE_SOURCES} ${ICON_CPP})
 target_include_directories(${LIB_NAME} PUBLIC src)
 target_link_libraries(${LIB_NAME} PUBLIC BulletRenderLib BulletPhysicsLib sol2)
 set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
@@ -60,12 +66,12 @@ set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 target_compile_features(${LIB_NAME} PUBLIC cxx_std_26)
 target_compile_options(${LIB_NAME} PUBLIC -freflection)
 
-# no gcc 16 runtime on user machine, sanitizer brings shared one
+# no gcc 16 runtime on user machine
 if(NOT SANITIZE)
     target_link_options(${LIB_NAME} PUBLIC "$<IF:$<PLATFORM_ID:Windows>,-static,-static-libstdc++;-static-libgcc>")
 endif()
 
-# c++26 exceptions are inline, mingw libstdc++ has second copy, optimized build drops it
+# mingw libstdc++ has second copy of inline exceptions
 if(MINGW)
     target_link_options(${LIB_NAME} PUBLIC $<$<CONFIG:Debug>:-Wl,--allow-multiple-definition>)
 endif()
@@ -84,14 +90,23 @@ add_executable(${PROJECT_NAME} main.cpp ${EDITOR_SOURCES})
 target_link_libraries(${PROJECT_NAME} PRIVATE ${LIB_NAME} BulletRenderInterfaceLib)
 target_compile_definitions(${PROJECT_NAME} PRIVATE HOST_PLATFORM="${PLATFORM}")
 
+if(APPLE)
+    # reconfigure once version changes
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/Version.h)
+    file(READ src/Version.h VERSION_TEXT)
+    string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" VERSION "${VERSION_TEXT}")
+
+    make_bundle(${PROJECT_NAME} ${CMAKE_CURRENT_SOURCE_DIR}/resources/Icon.png com.bulletengine.editor ${VERSION})
+endif()
+
 # game
 set(RUNTIME_NAME ${PROJECT_NAME}Runtime)
 add_executable(${RUNTIME_NAME} main_runtime.cpp)
 target_link_libraries(${RUNTIME_NAME} PRIVATE ${LIB_NAME})
 
 if(WIN32)
-    target_sources(${PROJECT_NAME} PRIVATE resources/Windows.rc)
-    target_sources(${RUNTIME_NAME} PRIVATE resources/Windows.rc)
+    target_sources(${PROJECT_NAME} PRIVATE resources/Windows/Manifest.rc)
+    target_sources(${RUNTIME_NAME} PRIVATE resources/Windows/Manifest.rc)
 
     # console in debug only
     set_target_properties(${PROJECT_NAME} ${RUNTIME_NAME} PROPERTIES WIN32_EXECUTABLE "$<NOT:$<CONFIG:Debug>>")

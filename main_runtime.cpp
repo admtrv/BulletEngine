@@ -10,6 +10,7 @@
 // BulletEngine
 #include "app/Runtime.h"
 #include "files/FileSystem.h"
+#include "project/Icon.h"
 #include "project/Project.h"
 
 #include <iostream>
@@ -21,7 +22,7 @@ namespace br = BulletRender;
 
 int main(int argc, char** argv)
 {
-    const std::string root = argc > 1 ? argv[1] : files::getGameFolder();
+    const std::string root = argc > 1 ? argv[1] : files::getResourceFolder();
 
     project::Project& project = project::Project::instance();
 
@@ -42,13 +43,15 @@ int main(int argc, char** argv)
         return -1;
     }
 
+    br::app::Window::setIcon(project::loadIcon(settings.icon));
+
     // scope, gl objects die before context
     {
         br::render::Renderer::init();
 
         app::Runtime runtime;
 
-        runtime.getScenes().request(settings.startScene);
+        runtime.getScenes().request(settings.mainScene);
         runtime.setPlaying(true);
 
         br::app::Loop loop(runtime.getScene());

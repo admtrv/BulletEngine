@@ -411,9 +411,9 @@ void Editor::fillNewScene()
     }
 }
 
-void Editor::openStartScene()
+void Editor::openMainScene()
 {
-    m_scenes.request(project::Project::instance().getSettings().startScene);
+    m_scenes.request(project::Project::instance().getSettings().mainScene);
 
     if (!m_scenes.apply())
     {
