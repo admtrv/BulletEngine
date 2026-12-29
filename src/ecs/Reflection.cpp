@@ -178,9 +178,13 @@ static void registerTransforms()
 {
     Type& type = reflect::reflect<TransformComponent>("TransformComponent");
 
-    nested(type, "position", &TransformComponent::transform, &Transform::getPosition, &Transform::setPosition);
-    nested(type, "rotation", &TransformComponent::transform, &Transform::getRotation, &Transform::setRotation);
+    nested(type, "position", &TransformComponent::transform, &Transform::getLocalPosition, &Transform::setLocalPosition);
+    nested(type, "rotation", &TransformComponent::transform, &Transform::getLocalRotation, &Transform::setLocalRotation);
     nested(type, "scale", &TransformComponent::transform, &Transform::getLocalScale, static_cast<ScaleSetter>(&Transform::setLocalScale)).metadata(reflect::Speed{0.01f});
+
+    // scripts only
+    nested(type, "worldPosition", &TransformComponent::transform, &Transform::getPosition, &Transform::setPosition).metadata(reflect::Hidden{}).metadata(reflect::Computed{});
+    nested(type, "worldRotation", &TransformComponent::transform, &Transform::getRotation, &Transform::setRotation).metadata(reflect::Hidden{}).metadata(reflect::Computed{});
 }
 
 static void registerBodies()

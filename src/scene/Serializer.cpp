@@ -8,6 +8,7 @@
 #include "ecs/Components.h"
 #include "ecs/Ecs.h"
 #include "files/FileSystem.h"
+#include "reflect/Annotations.h"
 #include "reflect/Registry.h"
 
 #include <optional>
@@ -60,6 +61,11 @@ void saveObject(Node& node, const reflect::Type& type, const void* instance)
 {
     for (const reflect::Field* field : type.getAllFields())
     {
+        if (field->has<reflect::Computed>())
+        {
+            continue;
+        }
+
         Node& child = node.add(field->getName());
 
         if (field->getKind() == reflect::FieldKind::Object)
@@ -172,6 +178,21 @@ Node toNode(const ecs::World& world)
     return root;
 }
 
+// loaded pose is already local
+static void link(ecs::World& world, ecs::Entity entity, ecs::Entity parent)
+{
+    auto* child = world.get<ecs::TransformComponent>(entity);
+    auto* owner = world.get<ecs::TransformComponent>(parent);
+
+    if (!child)
+    {
+        return;
+    }
+
+    child->parent = owner ? parent : ecs::INVALID_ENTITY;
+    child->transform.setParent(owner ? &owner->transform : nullptr, false);
+}
+
 // new ids, file ids only link parents
 void fromNode(ecs::World& world, const Node& root)
 {
@@ -197,7 +218,7 @@ void fromNode(ecs::World& world, const Node& root)
     // parents last, any order in file
     for (const auto& [written, loaded] : renamed)
     {
-        auto* transform = world.get<ecs::TransformComponent>(loaded);
+        const auto* transform = world.get<ecs::TransformComponent>(loaded);
 
         if (!transform || transform->parent == ecs::INVALID_ENTITY)
         {
@@ -206,7 +227,7 @@ void fromNode(ecs::World& world, const Node& root)
 
         const auto parent = renamed.find(transform->parent);
 
-        transform->parent = parent != renamed.end() ? parent->second : ecs::INVALID_ENTITY;
+        link(world, loaded, parent != renamed.end() ? parent->second : ecs::INVALID_ENTITY);
     }
 }
 
@@ -233,20 +254,30 @@ ecs::Entity loadPrefab(ecs::World& world, const std::string& key)
     {
         if (node.getName() == PREFAB_NODE)
         {
-            return loadEntity(world, node);
+            const ecs::Entity entity = loadEntity(world, node);
+
+            // parent id means nothing outside own scene
+            link(world, entity, ecs::INVALID_ENTITY);
+            return entity;
         }
     }
 
     return ecs::INVALID_ENTITY;
 }
 
-
 ecs::Entity clone(ecs::World& world, ecs::Entity entity)
 {
     Node node;
     saveEntity(node, world, entity);
 
-    return loadEntity(world, node);
+    const ecs::Entity copy = loadEntity(world, node);
+
+    if (const auto* transform = world.get<ecs::TransformComponent>(copy))
+    {
+        link(world, copy, transform->parent);
+    }
+
+    return copy;
 }
 
 bool save(const ecs::World& world, const std::string& path)
