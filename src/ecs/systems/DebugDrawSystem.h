@@ -21,7 +21,9 @@ class DebugDrawSystem {
 public:
     explicit DebugDrawSystem(std::shared_ptr<BulletRender::render::Lines> lines);
 
-    void draw(World& world, Entity selected, const std::vector<BulletPhysics::collision::Manifold>& contacts);
+    void draw(World& world, const std::vector<BulletPhysics::collision::Manifold>& contacts);
+
+    BulletRender::render::DebugDraw& getDebugDraw() { return m_debugDraw; }
 
     bool isShowColliders() const { return m_showColliders; }
     void setShowColliders(bool show) { m_showColliders = show; }
@@ -40,7 +42,6 @@ private:
     void drawPhysics(World& world, const std::vector<BulletPhysics::collision::Manifold>& contacts);
     void drawLights(World& world);
     void drawCameras(World& world);
-    void drawAxes(World& world, Entity selected);
 
     BulletRender::render::DebugDraw m_debugDraw;
 

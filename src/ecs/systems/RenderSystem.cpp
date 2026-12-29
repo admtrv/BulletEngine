@@ -93,6 +93,7 @@ void RenderSystem::render(World& world)
         {
             Renderable& renderable = *component->renderable;
             auto* object = m_scene.addObject(renderable.getModel().getShared());
+            object->setTag(entity);
 
             renderable.material.fill(object->getMaterial());
 

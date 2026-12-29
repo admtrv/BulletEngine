@@ -3,11 +3,13 @@
  */
 
 // BulletRender
+#include "Colors.h"
 #include "app/Loop.h"
 #include "app/Window.h"
 #include "interface/Layer.h"
 #include "render/passes/Grid.h"
 #include "render/passes/Lines.h"
+#include "render/passes/Outline.h"
 #include "render/passes/WorldAxis.h"
 #include "render/Renderer.h"
 #include "scene/Camera.h"
@@ -18,7 +20,6 @@
 #include "app/Runtime.h"
 #include "ecs/Ecs.h"
 #include "ecs/systems/DebugDrawSystem.h"
-#include "ecs/systems/PickSystem.h"
 #include "interface/Editor.h"
 #include "interface/Launcher.h"
 #include "io/Log.h"
@@ -34,6 +35,7 @@ namespace br = BulletRender;
 // order, between skybox and canvas
 constexpr int PASS_GRID = -50;
 constexpr int PASS_AXES = -40;
+constexpr int PASS_OUTLINE = 40;
 constexpr int PASS_GIZMOS = 50;
 
 int main()
@@ -60,6 +62,7 @@ int main()
         auto lines = std::make_shared<br::render::Lines>(1.5f);
         lines->setDepthTest(false);     // visible through geometry
 
+        auto outline = std::make_shared<br::render::Outline>(br::colors::Yellow);
         auto grid = std::make_shared<br::render::Grid>();
         auto worldAxis = std::make_shared<br::render::WorldAxis>();
         grid->setFade(interface::GROUND_FADE_START, interface::GROUND_FADE_END);
@@ -67,6 +70,7 @@ int main()
 
         br::render::Renderer::registerPrePass(grid, PASS_GRID);
         br::render::Renderer::registerPrePass(worldAxis, PASS_AXES);
+        br::render::Renderer::registerOverlayPass(outline, PASS_OUTLINE);
         br::render::Renderer::registerOverlayPass(lines, PASS_GIZMOS);
 
         app::Runtime runtime;
@@ -75,13 +79,13 @@ int main()
         br::scene::Scene& scene = runtime.getScene();
 
         ecs::systems::DebugDrawSystem debugDrawSystem(lines);
-        ecs::systems::PickSystem pickSystem(runtime.getPhysics());
 
-        interface::Editor editor(world, runtime.getScenes(), runtime.getPhysics(), debugDrawSystem);
+        interface::Editor editor(world, scene, runtime.getScenes(), runtime.getPhysics(), debugDrawSystem);
 
         // hidden in game view
         editor.addEditorPass(grid, "Grid");
         editor.addEditorPass(worldAxis, "Axes");
+        editor.addEditorPass(outline, nullptr);
         editor.addEditorPass(lines, nullptr);
 
         editor.addGamePass(runtime.getCanvas());
@@ -99,18 +103,10 @@ int main()
             }
         }, 10, "editor camera");
 
-        scheduler.add(app::Phase::PostUpdate, [&pickSystem, &editor](const app::FrameContext& frame) {
-            if (!editor.hasScenePick())
-            {
-                return;
-            }
-
-            editor.setSelection(pickSystem.pick(*frame.world, editor.getCamera(), editor.getScenePick(), editor.getSceneSize()));
-            editor.clearScenePick();
-        }, 0, "pick");
-
-        scheduler.add(app::Phase::Render, [&debugDrawSystem, &editor, &runtime](const app::FrameContext& frame) {
-            debugDrawSystem.draw(*frame.world, editor.getSelection(), runtime.getPhysics().getContacts());
+        scheduler.add(app::Phase::Render, [&debugDrawSystem, &editor, &runtime, &outline](const app::FrameContext& frame) {
+            outline->setTags(editor.getSelectedEntities());
+            debugDrawSystem.draw(*frame.world, runtime.getPhysics().getContacts());
+            editor.drawGizmo();
         }, 10, "debug draw");
 
         // loop
@@ -139,7 +135,7 @@ int main()
             }
 
             app.tick(dt);
-            editor.renderViews(scene);
+            editor.renderViews();
             editor.draw();
         });
     }

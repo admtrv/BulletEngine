@@ -10,15 +10,18 @@
 #include "scene/SceneController.h"
 
 #include "interface/History.h"
+#include "interface/elements/Gizmo.h"
 #include "interface/elements/TreeView.h"
 #include "interface/elements/Widgets.h"
 #include "project/Settings.h"
 #include "reflect/Value.h"
 #include "scene/Archive.h"
+#include "render/Picker.h"
 #include "render/buffers/FrameBuffer.h"
 #include "render/passes/RenderPass.h"
 #include "render/Shader.h"
 #include "scene/Camera.h"
+#include "scene/Flight.h"
 #include "scene/Scene.h"
 
 #include "imgui.h"
@@ -99,11 +102,11 @@ inline constexpr float GROUND_FADE_END = 1.0f;
 
 class Editor {
 public:
-    Editor(ecs::World& world, scene::SceneController& scenes, ecs::systems::PhysicsSystem& physics, ecs::systems::DebugDrawSystem& debugDraw);
+    Editor(ecs::World& world, BulletRender::scene::Scene& drawn, scene::SceneController& scenes, ecs::systems::PhysicsSystem& physics, ecs::systems::DebugDrawSystem& debugDraw);
 
     void draw();
     void beforeFrame();     // between frames, needs imgui context
-    void renderViews(BulletRender::scene::Scene& scene);
+    void renderViews();
 
     // passes hidden in other view
     void addEditorPass(std::shared_ptr<BulletRender::render::IRenderPass> pass, const char* name) { m_editorPasses.push_back({std::move(pass), name, true}); }
@@ -120,15 +123,8 @@ public:
     bool isFlatView() const { return m_flatView; }
     bool isSceneFocused() const { return m_sceneFocused; }
 
-    ecs::Entity getSelection() const { return m_selection; }
-    void setSelection(ecs::Entity entity) { m_selection = entity; }
-
-    // click in panel coordinates
-    bool hasScenePick() const { return m_scenePick.x >= 0.0f; }
-    const glm::vec2& getScenePick() const { return m_scenePick; }
-    void clearScenePick() { m_scenePick = {-1.0f, -1.0f}; }
-
-    const glm::vec2& getSceneSize() const { return m_sceneSize; }
+    std::vector<ecs::Entity> getSelectedEntities() const;     // with children
+    void drawGizmo();
 
 private:
     // layout
@@ -145,7 +141,15 @@ private:
     void togglePlay();
     void drawPlayBar();
     void drawMenuBar();
-    void drawProjectionToggle();
+    void drawViewButtons();
+
+    template <BulletRender::interface::Gizmo::Mode mode>
+    void setGizmoMode() { m_gizmo.setMode(mode); }
+
+    void editSelection();
+    void grabSelection(const BulletRender::interface::Gizmo::View& view);
+    BulletRender::scene::Transform* getSelectedTransform() const;
+    void focusSelection();
     void drawScene();
     void drawGame();
     void drawHierarchy();
@@ -186,6 +190,8 @@ private:
     static const Actions EDIT_ACTIONS;
     static const Actions PLAY_ACTIONS;
     static const Actions ENTITY_ACTIONS;     // on selected entity
+    static const Actions VIEW_ACTIONS;
+    static const Actions GIZMO_ACTIONS;      // in order of modes
     static const Actions PREFAB_ACTIONS;
     static const Actions FOLDER_ACTIONS;
     static const Actions ENTRY_ACTIONS;      // on selected file
@@ -275,6 +281,7 @@ private:
     void askEntryDelete() { m_entryDelete = m_explorerSelection; }
 
     ecs::World& m_world;
+    BulletRender::scene::Scene& m_drawn;     // rebuilt from world every frame
     scene::SceneController& m_scenes;
     ecs::systems::PhysicsSystem& m_physics;
     ecs::systems::DebugDrawSystem& m_debugDraw;
@@ -374,7 +381,10 @@ private:
     glm::vec2 m_gameSize{0.0f, 0.0f};
 
     bool m_sceneFocused = false;
-    glm::vec2 m_scenePick{-1.0f, -1.0f};
+
+    BulletRender::render::Picker m_picker;
+    BulletRender::interface::Gizmo m_gizmo;
+    BulletRender::scene::Flight m_flight;
 
     std::unique_ptr<BulletRender::scene::FlyCamera> m_camera;
     std::unique_ptr<BulletRender::scene::PanCamera> m_flatCamera;

@@ -6,6 +6,6 @@
 
 namespace BulletEngine {
 
-inline constexpr const char* VERSION = "1.27.0";
+inline constexpr const char* VERSION = "1.28.0";
 
 } // namespace BulletEngine

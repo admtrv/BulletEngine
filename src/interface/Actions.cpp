@@ -61,6 +61,16 @@ const Editor::Actions Editor::ENTITY_ACTIONS = {
     {"Delete", DELETE_KEYS, &Editor::destroySelection, &Editor::hasSelection}
 };
 
+const Editor::Actions Editor::VIEW_ACTIONS = {
+    {"Focus", ImGuiKey_F, &Editor::focusSelection, &Editor::hasSelection}
+};
+
+const Editor::Actions Editor::GIZMO_ACTIONS = {
+    {"Move", ImGuiKey_1, &Editor::setGizmoMode<BulletRender::interface::Gizmo::Mode::Move>},
+    {"Rotate", ImGuiKey_2, &Editor::setGizmoMode<BulletRender::interface::Gizmo::Mode::Rotate>},
+    {"Scale", ImGuiKey_3, &Editor::setGizmoMode<BulletRender::interface::Gizmo::Mode::Scale>}
+};
+
 const Editor::Actions Editor::PREFAB_ACTIONS = {
     {"Save As Prefab", NO_KEYS, &Editor::saveSelectionAsPrefab, &Editor::hasSelection}
 };

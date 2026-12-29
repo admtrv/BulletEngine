@@ -111,6 +111,7 @@ void Editor::drawHierarchy()
 
     ImGui::Begin(HIERARCHY_PANEL, &m_showHierarchy);
     listenActions(ENTITY_ACTIONS);
+    listenActions(VIEW_ACTIONS);
 
     if (ImGui::BeginDragDropTarget())
     {
@@ -193,6 +194,8 @@ void Editor::drawEntityNode(ecs::Entity entity, bool last, int depth)
 
     BulletRender::interface::contextMenu("entity", [&]() {
         m_selection = entity;
+        drawActions(VIEW_ACTIONS);
+        ImGui::Separator();
         drawActions(ENTITY_ACTIONS);
         ImGui::Separator();
         drawActions(PREFAB_ACTIONS);
@@ -409,9 +412,14 @@ void Editor::destroyEntity(ecs::Entity entity)
     m_pendingDestroy.push_back(entity);
 }
 
+std::vector<ecs::Entity> Editor::getSelectedEntities() const
+{
+    return hasSelection() ? ecs::systems::HierarchySystem::getSubtree(m_world, m_selection) : std::vector<ecs::Entity>{};
+}
+
 scene::Node Editor::getSelectionTree() const
 {
-    return scene::toNode(m_world, ecs::systems::HierarchySystem::getSubtree(m_world, m_selection));
+    return scene::toNode(m_world, getSelectedEntities());
 }
 
 void Editor::pasteEntities(scene::Node entities)

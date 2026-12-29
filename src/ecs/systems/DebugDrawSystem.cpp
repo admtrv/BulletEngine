@@ -38,7 +38,7 @@ static glm::quat toGlmQuat(const BulletPhysics::math::Quat& q)
 
 DebugDrawSystem::DebugDrawSystem(std::shared_ptr<BulletRender::render::Lines> lines) : m_debugDraw(std::move(lines)) {}
 
-void DebugDrawSystem::draw(World& world, Entity selected, const std::vector<BulletPhysics::collision::Manifold>& contacts)
+void DebugDrawSystem::draw(World& world, const std::vector<BulletPhysics::collision::Manifold>& contacts)
 {
     if (m_showColliders)
     {
@@ -59,8 +59,6 @@ void DebugDrawSystem::draw(World& world, Entity selected, const std::vector<Bull
     {
         drawCameras(world);
     }
-
-    drawAxes(world, selected);
 }
 
 void DebugDrawSystem::drawColliders(World& world)
@@ -179,19 +177,6 @@ void DebugDrawSystem::drawCameras(World& world)
 
         m_debugDraw.drawFrustum(glm::lookAt(position, position + transform->transform.getForward(), UP),
                                 BulletRender::render::Renderer::getAspect());
-    }
-}
-
-void DebugDrawSystem::drawAxes(World& world, Entity selected)
-{
-    if (selected == INVALID_ENTITY || !world.isAlive(selected))
-    {
-        return;
-    }
-
-    if (const auto* transform = world.get<TransformComponent>(selected))
-    {
-        m_debugDraw.drawTransform(transform->transform);
     }
 }
 
