@@ -4,7 +4,6 @@
 
 #include "Settings.h"
 
-#include "files/FileSystem.h"
 #include "scene/Archive.h"
 #include "Version.h"
 
@@ -71,28 +70,27 @@ bool writeSettings(const Settings& settings, const std::string& path)
 
 bool readSettings(Settings& settings, const std::string& key)
 {
-    const std::optional<std::string> text = files::FileSystem::instance().readText(key);
-    scene::Node root;
+    const std::optional<scene::Node> root = scene::read(key);
 
-    if (!text || !scene::fromString(root, *text))
+    if (!root)
     {
         return false;
     }
 
-    readText(root, NAME_NODE, settings.name);
-    readText(root, SCENE_NODE, settings.mainScene);
-    readText(root, ICON_NODE, settings.icon);
-    readText(root, GAME_VERSION_NODE, settings.version);
-    readText(root, IDENTIFIER_NODE, settings.identifier);
-    readText(root, AUTHOR_NODE, settings.author);
-    readText(root, PLATFORM_NODE, settings.platform);
+    readText(*root, NAME_NODE, settings.name);
+    readText(*root, SCENE_NODE, settings.mainScene);
+    readText(*root, ICON_NODE, settings.icon);
+    readText(*root, GAME_VERSION_NODE, settings.version);
+    readText(*root, IDENTIFIER_NODE, settings.identifier);
+    readText(*root, AUTHOR_NODE, settings.author);
+    readText(*root, PLATFORM_NODE, settings.platform);
 
-    if (const scene::Node* node = root.find(MODE_NODE))
+    if (const scene::Node* node = root->find(MODE_NODE))
     {
         settings.mode = node->getValue() == toString(Mode::Mode2D) ? Mode::Mode2D : Mode::Mode3D;
     }
 
-    if (const scene::Node* node = root.find(RESOLUTION_NODE))
+    if (const scene::Node* node = root->find(RESOLUTION_NODE))
     {
         glm::vec2 size;
 
@@ -102,12 +100,12 @@ bool readSettings(Settings& settings, const std::string& key)
         }
     }
 
-    if (const scene::Node* node = root.find(FULLSCREEN_NODE))
+    if (const scene::Node* node = root->find(FULLSCREEN_NODE))
     {
         scene::fromText(node->getValue(), settings.fullscreen);
     }
 
-    if (const scene::Node* node = root.find(CONFIGURATION_NODE))
+    if (const scene::Node* node = root->find(CONFIGURATION_NODE))
     {
         settings.configuration = node->getValue() == toString(Configuration::Debug) ? Configuration::Debug : Configuration::Release;
     }

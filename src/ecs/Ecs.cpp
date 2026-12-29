@@ -22,6 +22,12 @@ Entity World::create()
     return entity;
 }
 
+void World::create(Entity entity)
+{
+    m_entities.push_back(entity);
+    m_nextId = std::max(m_nextId, entity + 1);
+}
+
 void World::destroy(Entity entity)
 {
     const auto it = std::find(m_entities.begin(), m_entities.end(), entity);

@@ -7,7 +7,7 @@
 #include "Version.h"
 #include "ecs/Components.h"
 #include "ecs/Ecs.h"
-#include "files/FileSystem.h"
+#include "ecs/systems/HierarchySystem.h"
 #include "reflect/Annotations.h"
 #include "reflect/Registry.h"
 
@@ -19,7 +19,6 @@ namespace scene {
 
 constexpr const char* VERSION_NODE = "version";
 constexpr const char* ENTITY_NODE = "entity";
-constexpr const char* PREFAB_NODE = "prefab";
 
 static void saveValue(Node& node, const reflect::Field& field, const void* instance)
 {
@@ -121,7 +120,7 @@ void loadObject(const Node& node, const reflect::Type& type, void* instance)
     }
 }
 
-void saveEntity(Node& node, const ecs::World& world, ecs::Entity entity)
+static void saveEntity(Node& node, const ecs::World& world, ecs::Entity entity)
 {
     node.setValue(std::to_string(entity));
 
@@ -138,10 +137,8 @@ void saveEntity(Node& node, const ecs::World& world, ecs::Entity entity)
     }
 }
 
-ecs::Entity loadEntity(ecs::World& world, const Node& node)
+static void loadComponents(ecs::World& world, ecs::Entity entity, const Node& node)
 {
-    const ecs::Entity entity = world.create();
-
     for (const Node& componentNode : node.getChildren())
     {
         const reflect::Type* type = reflect::Registry::instance().find(componentNode.getName());
@@ -161,16 +158,27 @@ ecs::Entity loadEntity(ecs::World& world, const Node& node)
         loadObject(componentNode, *type, component);
         world.attach(entity, std::unique_ptr<ecs::Component>(component));
     }
+}
 
+static ecs::Entity loadEntity(ecs::World& world, const Node& node)
+{
+    const ecs::Entity entity = world.create();
+
+    loadComponents(world, entity, node);
     return entity;
 }
 
 Node toNode(const ecs::World& world)
 {
+    return toNode(world, world.getEntities());
+}
+
+Node toNode(const ecs::World& world, const std::vector<ecs::Entity>& entities)
+{
     Node root;
     root.add(VERSION_NODE).setValue(VERSION);
 
-    for (ecs::Entity entity : world.getEntities())
+    for (ecs::Entity entity : entities)
     {
         saveEntity(root.add(ENTITY_NODE), world, entity);
     }
@@ -194,9 +202,10 @@ static void link(ecs::World& world, ecs::Entity entity, ecs::Entity parent)
 }
 
 // new ids, file ids only link parents
-void fromNode(ecs::World& world, const Node& root)
+ecs::Entity fromNode(ecs::World& world, const Node& root, ecs::Entity parent)
 {
     std::unordered_map<ecs::Entity, ecs::Entity> renamed;
+    ecs::Entity first = ecs::INVALID_ENTITY;
 
     for (const Node& entityNode : root.getChildren())
     {
@@ -206,6 +215,11 @@ void fromNode(ecs::World& world, const Node& root)
         }
 
         const ecs::Entity loaded = loadEntity(world, entityNode);
+
+        if (first == ecs::INVALID_ENTITY)
+        {
+            first = loaded;
+        }
 
         int written = 0;
 
@@ -218,66 +232,44 @@ void fromNode(ecs::World& world, const Node& root)
     // parents last, any order in file
     for (const auto& [written, loaded] : renamed)
     {
-        const auto* transform = world.get<ecs::TransformComponent>(loaded);
-
-        if (!transform || transform->parent == ecs::INVALID_ENTITY)
+        if (const auto* transform = world.get<ecs::TransformComponent>(loaded))
         {
-            continue;
-        }
-
-        const auto parent = renamed.find(transform->parent);
-
-        link(world, loaded, parent != renamed.end() ? parent->second : ecs::INVALID_ENTITY);
-    }
-}
-
-bool savePrefab(const ecs::World& world, ecs::Entity entity, const std::string& path)
-{
-    Node root;
-    root.add(VERSION_NODE).setValue(VERSION);
-
-    saveEntity(root.add(PREFAB_NODE), world, entity);
-    return write(root, path);
-}
-
-ecs::Entity loadPrefab(ecs::World& world, const std::string& key)
-{
-    const std::optional<std::string> text = files::FileSystem::instance().readText(key);
-    Node root;
-
-    if (!text || !fromString(root, *text))
-    {
-        return ecs::INVALID_ENTITY;
-    }
-
-    for (const Node& node : root.getChildren())
-    {
-        if (node.getName() == PREFAB_NODE)
-        {
-            const ecs::Entity entity = loadEntity(world, node);
-
-            // parent id means nothing outside own scene
-            link(world, entity, ecs::INVALID_ENTITY);
-            return entity;
+            const auto owner = renamed.find(transform->parent);
+            link(world, loaded, owner != renamed.end() ? owner->second : parent);
         }
     }
 
-    return ecs::INVALID_ENTITY;
+    return first;
+}
+
+void restore(ecs::World& world, const Node& root)
+{
+    for (const Node& entityNode : root.getChildren())
+    {
+        int entity = 0;
+
+        if (entityNode.getName() == ENTITY_NODE && fromText(entityNode.getValue(), entity))
+        {
+            world.create(static_cast<ecs::Entity>(entity));
+            loadComponents(world, static_cast<ecs::Entity>(entity), entityNode);
+        }
+    }
+
+    for (ecs::Entity entity : world.getEntities())
+    {
+        if (const auto* transform = world.get<ecs::TransformComponent>(entity))
+        {
+            link(world, entity, transform->parent);
+        }
+    }
 }
 
 ecs::Entity clone(ecs::World& world, ecs::Entity entity)
 {
-    Node node;
-    saveEntity(node, world, entity);
+    const auto* transform = world.get<ecs::TransformComponent>(entity);
+    const Node copy = toNode(world, ecs::systems::HierarchySystem::getSubtree(world, entity));
 
-    const ecs::Entity copy = loadEntity(world, node);
-
-    if (const auto* transform = world.get<ecs::TransformComponent>(copy))
-    {
-        link(world, copy, transform->parent);
-    }
-
-    return copy;
+    return fromNode(world, copy, transform ? transform->parent : ecs::INVALID_ENTITY);
 }
 
 bool save(const ecs::World& world, const std::string& path)
@@ -287,16 +279,27 @@ bool save(const ecs::World& world, const std::string& path)
 
 bool load(ecs::World& world, const std::string& key)
 {
-    const std::optional<std::string> text = files::FileSystem::instance().readText(key);
-    Node root;
+    const std::optional<Node> root = read(key);
 
-    if (!text || !fromString(root, *text))
+    if (!root)
     {
         return false;
     }
 
-    fromNode(world, root);
+    fromNode(world, *root);
     return true;
+}
+
+bool savePrefab(ecs::World& world, ecs::Entity entity, const std::string& path)
+{
+    return write(toNode(world, ecs::systems::HierarchySystem::getSubtree(world, entity)), path);
+}
+
+ecs::Entity loadPrefab(ecs::World& world, const std::string& key)
+{
+    const std::optional<Node> root = read(key);
+
+    return root ? fromNode(world, *root) : ecs::INVALID_ENTITY;
 }
 
 } // namespace scene

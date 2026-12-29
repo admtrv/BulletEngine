@@ -30,6 +30,7 @@ public:
     ~World() = default;
 
     Entity create();
+    void create(Entity entity);     // known id
 
     void destroy(Entity entity);     // deferred until flush
     void clear();

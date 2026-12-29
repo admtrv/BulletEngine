@@ -6,6 +6,8 @@
 
 #include "ecs/Components.h"
 
+#include <algorithm>
+
 namespace BulletEngine {
 namespace ecs {
 namespace systems {
@@ -79,6 +81,42 @@ void HierarchySystem::attach(World& world, Entity child, Entity parent)
     {
         component->parent = parent;
     }
+}
+
+std::vector<Entity> HierarchySystem::getChildren(World& world, Entity entity)
+{
+    std::vector<Entity> children;
+
+    for (Entity other : world.getEntities())
+    {
+        const auto* transform = world.get<TransformComponent>(other);
+
+        if (transform && transform->parent == entity)
+        {
+            children.push_back(other);
+        }
+    }
+
+    return children;
+}
+
+std::vector<Entity> HierarchySystem::getSubtree(World& world, Entity entity)
+{
+    std::vector<Entity> subtree = {entity};
+
+    for (size_t i = 0; i < subtree.size(); i++)
+    {
+        for (Entity child : getChildren(world, subtree[i]))
+        {
+            // loop guard, hand edited file
+            if (std::find(subtree.begin(), subtree.end(), child) == subtree.end())
+            {
+                subtree.push_back(child);
+            }
+        }
+    }
+
+    return subtree;
 }
 
 TransformComponent* HierarchySystem::find(World& world, Entity entity)

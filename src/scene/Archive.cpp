@@ -4,6 +4,8 @@
 
 #include "Archive.h"
 
+#include "files/FileSystem.h"
+
 #include <algorithm>
 #include <charconv>
 #include <filesystem>
@@ -279,6 +281,14 @@ bool write(const Node& root, const std::string& path)
 
     file << toString(root);
     return file.good();
+}
+
+std::optional<Node> read(const std::string& key)
+{
+    const std::optional<std::string> text = files::FileSystem::instance().readText(key);
+    Node root;
+
+    return text && fromString(root, *text) ? std::optional(std::move(root)) : std::nullopt;
 }
 
 } // namespace scene

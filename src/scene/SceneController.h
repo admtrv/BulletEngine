@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ecs/Ecs.h"
+#include "scene/Archive.h"
 
 #include <string>
 
@@ -21,6 +22,8 @@ public:
 
     void request(std::string key) { m_pending = std::move(key); }
     bool apply();     // call between frames
+
+    void restore(const Node& state, std::string key);     // same entities back
 
     void clear();
 

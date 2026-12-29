@@ -38,6 +38,17 @@ bool SceneController::apply()
     return true;
 }
 
+void SceneController::restore(const Node& state, std::string key)
+{
+    // hold assets, cache survives world swap
+    const assets::Registry::Retained held = assets::Registry::instance().retainAll();
+
+    clear();
+    scene::restore(m_world, state);
+
+    m_key = std::move(key);
+}
+
 void SceneController::clear()
 {
     m_key.clear();
