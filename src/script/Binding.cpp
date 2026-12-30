@@ -6,6 +6,7 @@
 
 #include "reflect/Annotations.h"
 #include "reflect/Registry.h"
+#include "scene/Archive.h"
 
 #include <glm/gtc/quaternion.hpp>
 
@@ -238,25 +239,59 @@ void Handle::set(const std::string& name, const sol::object& value)
     field.set(instance, fromLua(value, field));
 }
 
+// zero stays zero
+template<class V>
+static V toUnit(const V& vector)
+{
+    const float length = glm::length(vector);
+    return length > 0.0f ? vector / length : vector;
+}
+
+template<class V>
+static void bindArithmetic(sol::usertype<V>& type)
+{
+    type[sol::meta_function::addition] = [](const V& a, const V& b) { return a + b; };
+    type[sol::meta_function::subtraction] = [](const V& a, const V& b) { return a - b; };
+    type[sol::meta_function::unary_minus] = [](const V& a) { return -a; };
+    type[sol::meta_function::division] = [](const V& a, float b) { return a / b; };
+
+    type[sol::meta_function::multiplication] = sol::overload(
+        [](const V& a, float b) { return a * b; },
+        [](float a, const V& b) { return a * b; },
+        [](const V& a, const V& b) { return a * b; });
+
+    type[sol::meta_function::to_string] = [](const V& a) { return scene::toText(a); };
+
+    type["length"] = [](const V& a) { return glm::length(a); };
+    type["dot"] = [](const V& a, const V& b) { return glm::dot(a, b); };
+
+    type["normalize"] = &toUnit<V>;
+}
+
 static void bindVectors(sol::state& lua)
 {
-    bindType<glm::vec2>(lua, "Vector2",
+    auto vector2 = bindType<glm::vec2>(lua, "Vector2",
         sol::constructors<glm::vec2(), glm::vec2(float, float)>(),
         "x", &glm::vec2::x,
         "y", &glm::vec2::y);
 
-    bindType<glm::vec3>(lua, "Vector3",
+    auto vector3 = bindType<glm::vec3>(lua, "Vector3",
         sol::constructors<glm::vec3(), glm::vec3(float, float, float)>(),
         "x", &glm::vec3::x,
         "y", &glm::vec3::y,
-        "z", &glm::vec3::z);
+        "z", &glm::vec3::z,
+        "cross", [](const glm::vec3& a, const glm::vec3& b) { return glm::cross(a, b); });
 
-    bindType<glm::vec4>(lua, "Vector4",
+    auto vector4 = bindType<glm::vec4>(lua, "Vector4",
         sol::constructors<glm::vec4(), glm::vec4(float, float, float, float)>(),
         "x", &glm::vec4::x,
         "y", &glm::vec4::y,
         "z", &glm::vec4::z,
         "w", &glm::vec4::w);
+
+    bindArithmetic(vector2);
+    bindArithmetic(vector3);
+    bindArithmetic(vector4);
 }
 
 static void bindQuaternion(sol::state& lua)
@@ -266,7 +301,12 @@ static void bindQuaternion(sol::state& lua)
         "w", &glm::quat::w,
         "x", &glm::quat::x,
         "y", &glm::quat::y,
-        "z", &glm::quat::z);
+        "z", &glm::quat::z,
+        "fromAxisAngle", [](const glm::vec3& axis, float angle) { return glm::angleAxis(angle, toUnit(axis)); },
+        sol::meta_function::multiplication, sol::overload(
+            [](const glm::quat& a, const glm::quat& b) { return a * b; },
+            [](const glm::quat& a, const glm::vec3& b) { return a * b; }),
+        sol::meta_function::to_string, [](const glm::quat& a) { return scene::toText(a); });
 }
 
 void bindTypes(sol::state& lua)
