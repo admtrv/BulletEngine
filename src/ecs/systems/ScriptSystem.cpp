@@ -19,8 +19,8 @@ namespace systems {
 
 // machine
 
-ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Clock& clock)
-    : m_physics(physics), m_scenes(scenes), m_clock(clock)
+ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Clock& clock, const app::View& view)
+    : m_physics(physics), m_scenes(scenes), m_clock(clock), m_view(view)
 {}
 
 void ScriptSystem::bind(World& world)
@@ -46,7 +46,7 @@ void ScriptSystem::bind(World& world)
     });
 
     script::bindTypes(m_lua);
-    script::bindCanvas(m_lua, m_canvasAssets);
+    script::bindCanvas(m_lua, m_canvasAssets, m_view);
     script::bindAssets(m_lua);
     script::bindInput(m_lua);
     script::bindPhysics(m_lua, m_physics);

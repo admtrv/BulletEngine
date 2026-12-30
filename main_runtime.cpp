@@ -58,6 +58,10 @@ int main(int argc, char** argv)
         loop.setAfterFrame([&runtime]() { runtime.endFrame(); });
 
         loop.run([&runtime](float dt) {
+            app::View view;
+            br::app::Window::getSize(view.size.x, view.size.y);
+
+            runtime.setView(view);
             runtime.getScenes().apply();
             runtime.getApplication().tick(dt);
         });

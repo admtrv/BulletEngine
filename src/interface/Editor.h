@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "app/View.h"
 #include "ecs/Ecs.h"
 #include "ecs/systems/DebugDrawSystem.h"
 #include "ecs/systems/PhysicsSystem.h"
@@ -122,6 +123,7 @@ public:
     BulletRender::scene::Camera& getCamera();
     bool isFlatView() const { return m_flatView; }
     bool isSceneFocused() const { return m_sceneFocused; }
+    app::View getGameView() const { return {m_gameOrigin, glm::ivec2(m_gameSize)}; }
 
     std::vector<ecs::Entity> getSelectedEntities() const;     // with children
     void drawGizmo();
@@ -379,6 +381,7 @@ private:
     std::unique_ptr<BulletRender::render::FrameBuffer> m_gameView;
     glm::vec2 m_sceneSize{0.0f, 0.0f};
     glm::vec2 m_gameSize{0.0f, 0.0f};
+    glm::vec2 m_gameOrigin{0.0f, 0.0f};
 
     bool m_sceneFocused = false;
 

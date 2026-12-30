@@ -17,7 +17,7 @@ namespace reflect { class Type; }
 namespace script { class EventBus; struct CanvasAssets; struct Handle; }
 namespace ecs { namespace systems { class PhysicsSystem; } }
 namespace scene { class SceneController; }
-namespace app { class Clock; }
+namespace app { class Clock; struct View; }
 
 namespace script {
 
@@ -27,7 +27,7 @@ const reflect::Type* findType(const std::string& name);
 sol::optional<Handle> findComponent(ecs::World& world, ecs::Entity entity, const std::string& name);
 
 // global, visible to required modules
-void bindCanvas(sol::state& lua, CanvasAssets& assets);
+void bindCanvas(sol::state& lua, CanvasAssets& assets, const app::View& view);
 void bindAssets(sol::state& lua);
 void bindInput(sol::state& lua);
 void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation);

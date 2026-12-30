@@ -5,10 +5,10 @@
 #include "Api.h"
 #include "Binding.h"
 
+#include "app/View.h"
 #include "assets/Registry.h"
 
 #include "render/passes/Canvas.h"
-#include "render/Renderer.h"
 
 #include <string>
 #include <unordered_map>
@@ -32,7 +32,7 @@ static T* find(std::unordered_map<std::string, assets::Handle<T>>& held, const s
     return it->second.get();
 }
 
-void bindCanvas(sol::state& lua, CanvasAssets& assets)
+void bindCanvas(sol::state& lua, CanvasAssets& assets, const app::View& view)
 {
     sol::usertype<Canvas> type = bindType<Canvas>(lua, "Canvas", sol::no_constructor);
 
@@ -58,9 +58,8 @@ void bindCanvas(sol::state& lua, CanvasAssets& assets)
         return std::make_tuple(measured.x, measured.y);
     };
 
-    type["size"] = [](Canvas&) {
-        const glm::ivec2 viewport = BulletRender::render::Renderer::getViewport();
-        return std::make_tuple(float(viewport.x), float(viewport.y));
+    type["size"] = [&view](Canvas&) {
+        return std::make_tuple(float(view.size.x), float(view.size.y));
     };
 }
 

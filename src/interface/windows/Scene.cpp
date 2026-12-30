@@ -336,7 +336,11 @@ void Editor::drawGame()
         return;
     }
 
-    drawView(GAME_PANEL, m_showGame, m_gameView.get(), m_gameSize);
+    if (drawView(GAME_PANEL, m_showGame, m_gameView.get(), m_gameSize))
+    {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        m_gameOrigin = {min.x, min.y};
+    }
 
     ImGui::End();
     ImGui::PopStyleVar();

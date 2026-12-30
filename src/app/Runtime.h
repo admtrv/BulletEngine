@@ -5,6 +5,7 @@
 #pragma once
 
 #include "app/Application.h"
+#include "app/View.h"
 #include "ecs/Ecs.h"
 #include "ecs/systems/CanvasSystem.h"
 #include "ecs/systems/HierarchySystem.h"
@@ -32,6 +33,7 @@ public:
     void endFrame();
 
     void setPlaying(bool playing);
+    void setView(const View& view) { m_view = view; }
 
     // getters
     ecs::World& getWorld() { return m_world; }
@@ -50,6 +52,7 @@ private:
     std::shared_ptr<BulletRender::render::Canvas> m_canvas;
 
     Application m_application;
+    View m_view;
 
     ecs::World m_world;
     scene::SceneController m_scenes;

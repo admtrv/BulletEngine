@@ -134,6 +134,7 @@ int main()
                 editor.openMainScene();
             }
 
+            runtime.setView(editor.getGameView());
             app.tick(dt);
             editor.renderViews();
             editor.draw();

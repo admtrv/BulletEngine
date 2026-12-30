@@ -26,7 +26,7 @@ Runtime::Runtime()
       m_canvas(std::make_shared<BulletRender::render::Canvas>()),
       m_scenes(m_world),
       m_render(m_scene, m_skybox),
-      m_scripts(m_physics, m_scenes, m_application.getClock()),
+      m_scripts(m_physics, m_scenes, m_application.getClock(), m_view),
       m_canvasSystem(m_scripts)
 {
     BulletRender::render::Renderer::setDefaultShader(BulletRender::render::ShaderLoader::load(DEFAULT_SHADER));
