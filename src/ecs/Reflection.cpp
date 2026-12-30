@@ -97,9 +97,7 @@ static void registerShapes()
     property<collider::CylinderCollider>(cylinder, "radius", &collider::CylinderCollider::getRadius, &collider::CylinderCollider::setRadius);
     property<collider::CylinderCollider>(cylinder, "height", &collider::CylinderCollider::getHeight, &collider::CylinderCollider::setHeight);
 
-    Type& ground = reflect::reflect<collider::GroundCollider>("GroundCollider");
-    ground.setLabel("Ground");
-    property<collider::GroundCollider>(ground, "level", &collider::GroundCollider::getGroundY, &collider::GroundCollider::setGroundY);
+    reflect::reflect<collider::GroundCollider>("GroundCollider").setLabel("Ground");
 }
 
 static void registerLights()

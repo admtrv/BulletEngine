@@ -11,8 +11,9 @@
 #include "dynamics/PhysicsWorld.h"
 #include "dynamics/contact/ContactListener.h"
 
+#include <memory>
+#include <optional>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace BulletEngine {
@@ -41,6 +42,20 @@ public:
     RayResult raycast(const glm::vec3& origin, const glm::vec3& direction, float distance, BulletPhysics::collision::collider::LayerMask mask = BulletPhysics::collision::collider::LAYER_ALL) const;
 
 private:
+    struct Pose {
+        glm::vec3 position;
+        glm::quat rotation;
+
+        bool operator==(const Pose&) const = default;
+    };
+
+    struct Part {
+        std::shared_ptr<BulletPhysics::collision::collider::Collider> collider;     // outlives component until next sync
+        std::optional<Pose> published;                                              // in parent space
+    };
+
+    static Pose poseOf(const TransformComponent& component);
+
     // mid step, only queue events
     void onContactBegin(const BulletPhysics::collision::Manifold& manifold) override;
     void onContactEnd(BulletPhysics::collision::collider::Collider* a, BulletPhysics::collision::collider::Collider* b) override;
@@ -49,11 +64,14 @@ private:
 
     Entity entityOf(const BulletPhysics::collision::collider::Collider* collider) const;
 
+    void replaceCollider(Entity entity, Part& part, const ColliderComponent* component, RigidBodyComponent* body);
+    void removeCollider(BulletPhysics::collision::collider::Collider* collider);
+
     void publishTransforms(World& world);
 
     BulletPhysics::dynamics::PhysicsWorld m_physicsWorld;
-    std::unordered_set<Entity> m_simulated;                                                       // pose owned by simulation
-    std::unordered_map<const BulletPhysics::collision::collider::Collider*, Entity> m_owners;     // rebuilt by sync
+    std::unordered_map<Entity, Part> m_parts;
+    std::unordered_map<const BulletPhysics::collision::collider::Collider*, Entity> m_owners;
 
     std::vector<ContactEvent> m_events;
 };

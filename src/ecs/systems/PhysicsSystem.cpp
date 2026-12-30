@@ -93,13 +93,65 @@ void PhysicsSystem::detach(World& world, Entity entity)
         m_physicsWorld.removeBody(&component->body);
     }
 
-    if (auto* component = world.get<ColliderComponent>(entity); component && component->collider)
+    const auto it = m_parts.find(entity);
+
+    if (it == m_parts.end())
     {
-        m_physicsWorld.removeCollider(component->collider.get());
-        m_owners.erase(component->collider.get());
+        return;
     }
 
-    m_simulated.erase(entity);
+    removeCollider(it->second.collider.get());
+    m_parts.erase(it);
+}
+
+// world drops contacts without end event
+void PhysicsSystem::removeCollider(BulletPhysics::collision::collider::Collider* collider)
+{
+    if (!collider)
+    {
+        return;
+    }
+
+    for (const BulletPhysics::collision::Manifold& contact : m_physicsWorld.getContacts())
+    {
+        if (contact.colliderA == collider || contact.colliderB == collider)
+        {
+            onContactEnd(contact.colliderA, contact.colliderB);
+        }
+    }
+
+    m_physicsWorld.removeCollider(collider);
+    m_owners.erase(collider);
+}
+
+void PhysicsSystem::replaceCollider(Entity entity, Part& part, const ColliderComponent* component, RigidBodyComponent* body)
+{
+    const auto collider = component ? component->collider : nullptr;
+
+    if (part.collider == collider)
+    {
+        return;
+    }
+
+    removeCollider(part.collider.get());
+
+    // collider joins only together with body
+    if (body)
+    {
+        m_physicsWorld.removeBody(&body->body);
+    }
+
+    part.collider = collider;
+
+    if (collider)
+    {
+        m_owners.emplace(collider.get(), entity);
+    }
+}
+
+PhysicsSystem::Pose PhysicsSystem::poseOf(const TransformComponent& component)
+{
+    return {component.transform.getLocalPosition(), component.transform.getLocalRotation()};
 }
 
 void PhysicsSystem::update(World& world, float dt)
@@ -123,7 +175,6 @@ void PhysicsSystem::step(World& world, float dt)
 void PhysicsSystem::sync(World& world, bool adoptPoses)
 {
     std::unordered_set<const BulletPhysics::dynamics::RigidBody*> alive;
-    m_owners.clear();
 
     for (auto entity : world.getEntities())
     {
@@ -136,16 +187,16 @@ void PhysicsSystem::sync(World& world, bool adoptPoses)
             continue;
         }
 
-        if (collider)
-        {
-            m_owners.emplace(collider, entity);
-        }
+        Part& part = m_parts[entity];
+        replaceCollider(entity, part, colliderComponent, rigidBodyComponent);
 
         const auto* transformComponent = world.get<TransformComponent>(entity);
 
         // no body, pose from transform
         if (!rigidBodyComponent)
         {
+            part.published.reset();
+
             if (transformComponent)
             {
                 const glm::vec3 position = transformComponent->transform.getPosition();
@@ -160,11 +211,11 @@ void PhysicsSystem::sync(World& world, bool adoptPoses)
 
         alive.insert(&rigidBodyComponent->body);
 
-        // new body, pose from transform
-        const bool isNew = m_simulated.insert(entity).second;
+        // new body or moved from outside
+        const bool moved = transformComponent && part.published != poseOf(*transformComponent);
 
         // transform owns pose until play
-        if (transformComponent && (adoptPoses || isNew))
+        if (transformComponent && (adoptPoses || moved))
         {
             const glm::vec3 position = transformComponent->transform.getPosition();
             const glm::quat rotation = transformComponent->transform.getRotation();
@@ -182,8 +233,6 @@ void PhysicsSystem::sync(World& world, bool adoptPoses)
         // no duplicates in world
         m_physicsWorld.addBody(&rigidBodyComponent->body, collider);
     }
-
-    std::erase_if(m_simulated, [&world](Entity entity) { return !world.has<RigidBodyComponent>(entity); });
 
     const auto& bodies = m_physicsWorld.getBodies();
 
@@ -225,6 +274,8 @@ void PhysicsSystem::publishTransforms(World& world)
             static_cast<float>(orientation.y),
             static_cast<float>(orientation.z)
         });
+
+        m_parts[entity].published = poseOf(*transformComponent);
     }
 }
 

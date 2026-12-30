@@ -497,8 +497,6 @@ bool Editor::drawObjectType(const reflect::Field& field, void* instance, const r
         return false;
     }
 
-    // physics holds raw pointer, detach first
-    m_physics.detach(m_world, m_selection);
     field.build(instance, *options[selected]);
 
     return true;

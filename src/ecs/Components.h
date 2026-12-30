@@ -322,7 +322,7 @@ public:
 
 class ColliderComponent : public Component {
 public:
-    [[= reflect::Name{"shape"}]] std::unique_ptr<BulletPhysics::collision::collider::Collider> collider;
+    [[= reflect::Name{"shape"}]] std::shared_ptr<BulletPhysics::collision::collider::Collider> collider;     // physics holds it too
 };
 
 } // namespace ecs
