@@ -22,14 +22,10 @@ using BulletRender::render::Font;
 template<class T>
 static T* find(std::unordered_map<std::string, assets::Handle<T>>& held, const std::string& key)
 {
-    auto it = held.find(key);
+    auto& handle = held[key];
+    handle = assets::Registry::instance().load<T>(key);
 
-    if (it == held.end())
-    {
-        it = held.emplace(key, assets::Registry::instance().load<T>(key)).first;
-    }
-
-    return it->second.get();
+    return handle.get();
 }
 
 void bindCanvas(sol::state& lua, CanvasAssets& assets, const app::View& view)
