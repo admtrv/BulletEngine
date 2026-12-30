@@ -6,6 +6,7 @@
 #include "Binding.h"
 
 #include "ecs/Components.h"
+#include "ecs/systems/HierarchySystem.h"
 #include "reflect/Registry.h"
 #include "scene/Serializer.h"
 
@@ -14,6 +15,11 @@
 
 namespace BulletEngine {
 namespace script {
+
+static sol::optional<ecs::Entity> orNil(ecs::Entity entity)
+{
+    return entity != ecs::INVALID_ENTITY ? sol::optional<ecs::Entity>(entity) : sol::nullopt;
+}
 
 static Handle addComponent(ecs::World& world, ecs::Entity entity, const std::string& name)
 {
@@ -57,17 +63,23 @@ void installWorld(sol::environment& environment, ecs::World& world)
     };
 
     table["clone"] = [&world](ecs::Entity entity) {
-        return scene::clone(world, entity);
+        return orNil(scene::clone(world, entity));
     };
 
-    table["instantiate"] = [&world](const std::string& key) -> sol::optional<ecs::Entity> {
-        const ecs::Entity entity = scene::loadPrefab(world, key);
-        return entity != ecs::INVALID_ENTITY ? sol::optional<ecs::Entity>(entity) : sol::nullopt;
+    table["instantiate"] = [&world](const std::string& key) {
+        return orNil(scene::loadPrefab(world, key));
     };
 
     // deferred until flush
     table["destroy"] = [&world](ecs::Entity entity) {
-        world.destroy(entity);
+        for (ecs::Entity dead : ecs::systems::HierarchySystem::getSubtree(world, entity))
+        {
+            world.destroy(dead);
+        }
+    };
+
+    table["setParent"] = [&world](ecs::Entity entity, sol::optional<ecs::Entity> parent) {
+        ecs::systems::HierarchySystem::attach(world, entity, parent.value_or(ecs::INVALID_ENTITY));
     };
 
     table["isAlive"] = [&world](ecs::Entity entity) {

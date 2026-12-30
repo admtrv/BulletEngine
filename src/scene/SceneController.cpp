@@ -51,11 +51,16 @@ void SceneController::restore(const Node& state, std::string key)
 
 void SceneController::clear()
 {
+    // onDestroy may spawn
+    do
+    {
+        m_world.clear();
+        m_world.flush();
+    }
+    while (!m_world.getEntities().empty());
+
     m_key.clear();
     m_pending.clear();
-
-    m_world.clear();
-    m_world.flush();
 }
 
 } // namespace scene

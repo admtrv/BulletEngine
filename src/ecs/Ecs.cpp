@@ -51,8 +51,11 @@ void World::clear()
 
 void World::flush()
 {
-    for (Entity entity : m_destroyed)
+    // listener may destroy more
+    for (size_t i = 0; i < m_destroyed.size(); i++)
     {
+        const Entity entity = m_destroyed[i];
+
         for (const Listener& listener : m_listeners)
         {
             listener(entity);

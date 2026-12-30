@@ -79,7 +79,10 @@ void HierarchySystem::attach(World& world, Entity child, Entity parent)
 
     if (auto* component = find(world, child))
     {
-        component->parent = parent;
+        auto* owner = find(world, parent);
+
+        component->parent = owner ? parent : INVALID_ENTITY;
+        component->transform.setParent(owner ? &owner->transform : nullptr);
     }
 }
 
@@ -102,6 +105,12 @@ std::vector<Entity> HierarchySystem::getChildren(World& world, Entity entity)
 
 std::vector<Entity> HierarchySystem::getSubtree(World& world, Entity entity)
 {
+    // zero is parent of every root
+    if (!world.isAlive(entity))
+    {
+        return {};
+    }
+
     std::vector<Entity> subtree = {entity};
 
     for (size_t i = 0; i < subtree.size(); i++)
