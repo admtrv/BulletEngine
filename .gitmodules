@@ -7,6 +7,8 @@
 [submodule "external/lua"]
 	path = external/lua
 	url = https://github.com/lua/lua
+	shallow = true
 [submodule "external/sol2"]
 	path = external/sol2
 	url = https://github.com/ThePhD/sol2
+	shallow = true
