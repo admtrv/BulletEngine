@@ -11,6 +11,7 @@
 #include "reflect/Annotations.h"
 #include "reflect/Registry.h"
 
+#include <iostream>
 #include <optional>
 #include <typeindex>
 
@@ -299,7 +300,13 @@ ecs::Entity loadPrefab(ecs::World& world, const std::string& key)
 {
     const std::optional<Node> root = read(key);
 
-    return root ? fromNode(world, *root) : ecs::INVALID_ENTITY;
+    if (!root)
+    {
+        std::cerr << "prefab load failed: " << key << '\n';
+        return ecs::INVALID_ENTITY;
+    }
+
+    return fromNode(world, *root);
 }
 
 } // namespace scene

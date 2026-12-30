@@ -21,19 +21,19 @@ static sol::optional<ecs::Entity> orNil(ecs::Entity entity)
     return entity != ecs::INVALID_ENTITY ? sol::optional<ecs::Entity>(entity) : sol::nullopt;
 }
 
-static Handle addComponent(ecs::World& world, ecs::Entity entity, const std::string& name)
+static sol::optional<Handle> addComponent(ecs::World& world, ecs::Entity entity, const std::string& name)
 {
     const reflect::Type* type = findType(name);
 
     if (!type)
     {
-        return {};
+        return sol::nullopt;
     }
 
     // existing component reused
     if (world.has(entity, type->getIndex()))
     {
-        return {&world, entity, type};
+        return Handle{&world, entity, type};
     }
 
     auto* component = static_cast<ecs::Component*>(type->create());
@@ -41,16 +41,16 @@ static Handle addComponent(ecs::World& world, ecs::Entity entity, const std::str
     if (!component)
     {
         std::cerr << "component cannot be built from script: " << name << '\n';
-        return {};
+        return sol::nullopt;
     }
 
     world.attach(entity, std::unique_ptr<ecs::Component>(component));
-    return {&world, entity, type};
+    return Handle{&world, entity, type};
 }
 
-void installWorld(sol::environment& environment, ecs::World& world)
+void bindWorld(sol::state& lua, ecs::World& world)
 {
-    sol::table table = environment.create_named("world");
+    sol::table table = lua.create_named_table("world");
 
     table["spawn"] = [&world](sol::optional<std::string> name) {
         const ecs::Entity entity = world.create();
@@ -90,9 +90,8 @@ void installWorld(sol::environment& environment, ecs::World& world)
         return addComponent(world, entity, name);
     };
 
-    table["get"] = [&world](ecs::Entity entity, const std::string& name) -> Handle {
-        const reflect::Type* type = findType(name);
-        return type ? Handle{&world, entity, type} : Handle{};
+    table["get"] = [&world](ecs::Entity entity, const std::string& name) {
+        return findComponent(world, entity, name);
     };
 
     table["find"] = [&world](const std::string& name) -> sol::optional<ecs::Entity> {

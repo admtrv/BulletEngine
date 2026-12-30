@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include "ecs/Ecs.h"
+#include "Sol.h"
 
-#include <sol/sol.hpp>
+#include "ecs/Ecs.h"
 
 #include <string>
 
@@ -14,7 +14,7 @@ namespace BulletEngine {
 
 // fwd
 namespace reflect { class Type; }
-namespace script { class EventBus; struct CanvasAssets; }
+namespace script { class EventBus; struct CanvasAssets; struct Handle; }
 namespace ecs { namespace systems { class PhysicsSystem; } }
 namespace scene { class SceneController; }
 
@@ -23,17 +23,20 @@ namespace script {
 // warns once per name
 const reflect::Type* findType(const std::string& name);
 
-// usertype bound once
+sol::optional<Handle> findComponent(ecs::World& world, ecs::Entity entity, const std::string& name);
+
+// global, visible to required modules
 void bindCanvas(sol::state& lua, CanvasAssets& assets);
 void bindAssets(sol::state& lua);
+void bindInput(sol::state& lua);
+void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation);
+void bindWorld(sol::state& lua, ecs::World& world);
+void bindScene(sol::state& lua, scene::SceneController& scenes);
 
+// own per entity
 void installComponents(sol::environment& environment, ecs::World& world, ecs::Entity entity);
-void installInput(sol::environment& environment);
+void installBody(sol::environment& environment, ecs::World& world, ecs::Entity entity);
 void installEvents(sol::environment& environment, EventBus& events, ecs::Entity entity);
-
-void installPhysics(sol::environment& environment, ecs::World& world, ecs::Entity entity, ecs::systems::PhysicsSystem& simulation);
-void installWorld(sol::environment& environment, ecs::World& world);
-void installScene(sol::environment& environment, scene::SceneController& scenes);
 
 } // namespace script
 } // namespace BulletEngine

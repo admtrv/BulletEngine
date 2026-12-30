@@ -40,7 +40,7 @@ class TransformComponent : public Component {
 public:
     [[= reflect::Skip{}]] BulletRender::scene::Transform transform;
 
-    [[= reflect::Hidden{}]] Entity parent = INVALID_ENTITY;
+    [[= reflect::Hidden{}, = reflect::ReadOnly{}]] Entity parent = INVALID_ENTITY;
 };
 
 class MaterialSlot {

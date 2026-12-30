@@ -46,6 +46,7 @@ struct Bits {};
 struct Inline {};       // first field on object row
 struct Hidden {};       // out of inspector, still saved
 struct Computed {};     // not saved
+struct ReadOnly {};     // scripts only read
 
 // consumed before field exists
 struct Skip {};

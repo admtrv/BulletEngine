@@ -12,9 +12,8 @@ namespace script {
 
 void installComponents(sol::environment& environment, ecs::World& world, ecs::Entity entity)
 {
-    environment["get"] = [&world, entity](const std::string& name) -> Handle {
-        const reflect::Type* type = findType(name);
-        return type ? Handle{&world, entity, type} : Handle{};
+    environment["get"] = [&world, entity](const std::string& name) {
+        return findComponent(world, entity, name);
     };
 }
 

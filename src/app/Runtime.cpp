@@ -49,6 +49,7 @@ Runtime::Runtime()
 
 Runtime::~Runtime()
 {
+    setPlaying(false);
     TaskExecutor::instance().stop();
 }
 

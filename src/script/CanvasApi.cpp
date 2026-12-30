@@ -34,7 +34,7 @@ static T* find(std::unordered_map<std::string, assets::Handle<T>>& held, const s
 
 void bindCanvas(sol::state& lua, CanvasAssets& assets)
 {
-    sol::usertype<Canvas> type = lua.new_usertype<Canvas>("Canvas", sol::no_constructor);
+    sol::usertype<Canvas> type = bindType<Canvas>(lua, "Canvas", sol::no_constructor);
 
     type["rect"] = [](Canvas& canvas, float x, float y, float width, float height, float r, float g, float b, sol::optional<float> a) {
         canvas.addRect({x, y}, {width, height}, {r, g, b, a.value_or(1.0f)});

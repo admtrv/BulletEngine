@@ -163,7 +163,7 @@ static void registerRenderables()
     Type& sprite = reflect::reflect<Sprite>("Sprite");
     sprite.setLabel("Sprite");
 
-    property<Sprite>(sprite, "shape", &Sprite::getShape, &Sprite::setShape).metadata(reflect::Hidden{});
+    options<Sprite::Shape>(property<Sprite>(sprite, "shape", &Sprite::getShape, &Sprite::setShape)).metadata(reflect::Hidden{});
     options<Sprite::Source>(property<Sprite>(sprite, "source", &Sprite::getSource, &Sprite::setSource));
     property<Sprite>(sprite, "frames", &Sprite::getFrames, &Sprite::setFrames).setCondition(sheet);
     property<Sprite>(sprite, "frame", &Sprite::getFrame, &Sprite::setFrame).setCondition(sheet);

@@ -25,7 +25,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iostream>
 
 namespace BulletEngine {
 namespace interface {
@@ -319,7 +318,6 @@ ecs::Entity Editor::spawnPrefab(const std::string& key, ecs::Entity parent)
 
     if (entity == ecs::INVALID_ENTITY)
     {
-        std::cerr << "prefab load failed: " << key << '\n';
         return ecs::INVALID_ENTITY;
     }
 

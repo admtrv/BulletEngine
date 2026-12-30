@@ -10,8 +10,7 @@
 #include "render/passes/Canvas.h"
 #include "script/Binding.h"
 #include "script/Events.h"
-
-#include <sol/sol.hpp>
+#include "script/Sol.h"
 
 #include <array>
 #include <meta>
@@ -88,7 +87,7 @@ private:
     };
 
     // machine
-    void bind();
+    void bind(World& world);
     void attach(World& world, Entity entity);
 
     // calls

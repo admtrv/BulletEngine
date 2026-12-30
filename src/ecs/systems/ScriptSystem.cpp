@@ -21,13 +21,14 @@ namespace systems {
 
 ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes)
     : m_physics(physics), m_scenes(scenes)
-{
-    m_lua.open_libraries(sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table, sol::lib::package);
-    bind();
-}
+{}
 
-void ScriptSystem::bind()
+void ScriptSystem::bind(World& world)
 {
+    // modules and globals live one play
+    m_lua = sol::state();
+    m_lua.open_libraries(sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table, sol::lib::package);
+
     // modules by project key, package has no disk paths
     m_lua["package"]["searchers"] = m_lua.create_table_with(1, [this](const std::string& name) -> sol::object {
         std::string key = name;
@@ -37,7 +38,7 @@ void ScriptSystem::bind()
         {
             if (const std::optional<std::string> source = files::FileSystem::instance().readText(key + suffix))
             {
-                return m_lua.load(*source, key + suffix);
+                return m_lua.load(*source, "@" + key + suffix);     // @ marks file name
             }
         }
 
@@ -47,14 +48,20 @@ void ScriptSystem::bind()
     script::bindTypes(m_lua);
     script::bindCanvas(m_lua, m_canvasAssets);
     script::bindAssets(m_lua);
+    script::bindInput(m_lua);
+    script::bindPhysics(m_lua, m_physics);
+    script::bindWorld(m_lua, world);
+    script::bindScene(m_lua, m_scenes);
 
     m_lua.set_function("print", [](sol::variadic_args args) {
         std::string line;
 
-        for (auto arg : args)
+        for (int i = args.stack_index(); i <= args.top(); i++)
         {
-            line += line.empty() ? "" : "\t";
-            line += arg.as<std::string>();
+            line += i == args.stack_index() ? "" : "\t";
+            line += luaL_tolstring(args.lua_state(), i, nullptr);
+
+            lua_pop(args.lua_state(), 1);
         }
 
         std::cout << line << '\n';
@@ -77,9 +84,14 @@ void ScriptSystem::attach(World& world, Entity entity)
 
     // own environment, state per entity
     sol::environment environment(m_lua, sol::create, m_lua.globals());
+    environment["entity"] = entity;
+
+    script::installComponents(environment, world, entity);
+    script::installBody(environment, world, entity);
+    script::installEvents(environment, m_events, entity);
 
     const sol::protected_function_result result =
-        m_lua.safe_script(component->script->source, environment, sol::script_pass_on_error);
+        m_lua.safe_script(component->script->source, environment, sol::script_pass_on_error, "@" + component->getScriptKey());
 
     if (!result.valid())
     {
@@ -88,17 +100,9 @@ void ScriptSystem::attach(World& world, Entity entity)
 
         // skip, else error every frame
         m_broken.insert(entity);
+        m_events.forget(entity);
         return;
     }
-
-    environment["entity"] = entity;
-
-    script::installComponents(environment, world, entity);
-    script::installInput(environment);
-    script::installEvents(environment, m_events, entity);
-    script::installPhysics(environment, world, entity, m_physics);
-    script::installWorld(environment, world);
-    script::installScene(environment, m_scenes);
 
     Instance instance{environment, {}};
 
@@ -141,6 +145,7 @@ void ScriptSystem::start(World& world)
     }
 
     m_running = true;
+    bind(world);
 
     // copy, onStart may spawn
     const std::vector<Entity> entities = world.getEntities();

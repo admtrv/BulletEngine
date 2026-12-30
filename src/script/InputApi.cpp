@@ -31,9 +31,9 @@ static std::optional<BulletRender::utils::InputKey> findKey(const std::string& n
     return key;
 }
 
-void installInput(sol::environment& environment)
+void bindInput(sol::state& lua)
 {
-    sol::table input = environment.create_named("input");
+    sol::table input = lua.create_named_table("input");
 
     input["isKeyDown"] = [](const std::string& name) {
         const std::optional<BulletRender::utils::InputKey> key = findKey(name);

@@ -11,9 +11,9 @@
 namespace BulletEngine {
 namespace script {
 
-void installScene(sol::environment& environment, scene::SceneController& scenes)
+void bindScene(sol::state& lua, scene::SceneController& scenes)
 {
-    sol::table table = environment.create_named("scene");
+    sol::table table = lua.create_named_table("scene");
 
     table["load"] = [&scenes](const std::string& key) {
         scenes.request(key);

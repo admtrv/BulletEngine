@@ -2,8 +2,7 @@
 
 cmake_minimum_required(VERSION 3.22)
 
-# c++26 reflection, gcc 16 only
-# hint, ide may lack homebrew in path
+# gcc 16 only, ide may lack homebrew in path
 find_program(GCC_16 NAMES gcc-16 gcc HINTS /opt/homebrew/bin)
 find_program(GXX_16 NAMES g++-16 g++ HINTS /opt/homebrew/bin)
 
@@ -65,6 +64,9 @@ set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 # c++26 reflection
 target_compile_features(${LIB_NAME} PUBLIC cxx_std_26)
 target_compile_options(${LIB_NAME} PUBLIC -freflection)
+
+# wrong type from script raises error
+target_compile_definitions(${LIB_NAME} PUBLIC SOL_ALL_SAFETIES_ON=1 SOL_PRINT_ERRORS=0)
 
 # no gcc 16 runtime on user machine
 if(NOT SANITIZE)

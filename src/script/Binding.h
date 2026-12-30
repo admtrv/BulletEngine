@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "Sol.h"
+
 #include "assets/Handle.h"
 #include "ecs/Ecs.h"
 #include "reflect/Type.h"
@@ -11,8 +13,6 @@
 
 #include "render/text/Font.h"
 #include "render/textures/Texture2D.h"
-
-#include <sol/sol.hpp>
 
 #include <string>
 #include <unordered_map>
@@ -27,6 +27,8 @@ struct Handle {
     ecs::Entity entity = ecs::INVALID_ENTITY;
     const reflect::Type* type = nullptr;
     std::vector<std::string> path;     // field path from component
+
+    bool exists() const;
 
     sol::object get(const std::string& name, sol::this_state state) const;
     void set(const std::string& name, const sol::object& value);

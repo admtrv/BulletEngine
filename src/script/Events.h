@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include "ecs/Ecs.h"
+#include "Sol.h"
 
-#include <sol/sol.hpp>
+#include "ecs/Ecs.h"
 
 #include <string>
 #include <unordered_map>
