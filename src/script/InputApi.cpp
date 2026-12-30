@@ -4,6 +4,8 @@
 
 #include "Api.h"
 
+#include "app/View.h"
+
 #include "utils/Input.h"
 
 #include <iostream>
@@ -31,7 +33,7 @@ static std::optional<BulletRender::utils::InputKey> findKey(const std::string& n
     return key;
 }
 
-void bindInput(sol::state& lua)
+void bindInput(sol::state& lua, const app::View& view)
 {
     sol::table input = lua.create_named_table("input");
 
@@ -43,6 +45,25 @@ void bindInput(sol::state& lua)
     input["isKeyPressed"] = [](const std::string& name) {
         const std::optional<BulletRender::utils::InputKey> key = findKey(name);
         return key && BulletRender::utils::Input::isKeyPressed(*key);
+    };
+
+    // same pixels as canvas
+    input["mousePosition"] = [&view]() {
+        double x, y;
+        BulletRender::utils::Input::getCursorPos(x, y);
+
+        return std::make_tuple(x - view.origin.x, y - view.origin.y);
+    };
+
+    input["mouseDelta"] = []() {
+        double x, y;
+        BulletRender::utils::Input::getCursorDelta(x, y);
+
+        return std::make_tuple(x, y);
+    };
+
+    input["mouseScroll"] = []() {
+        return BulletRender::utils::Input::getScrollDelta();
     };
 }
 

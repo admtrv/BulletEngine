@@ -273,11 +273,15 @@ end
 |---|---|
 | `input.isKeyDown(key)` | key is held |
 | `input.isKeyPressed(key)` | key went down this frame |
+| `input.mousePosition()` | returns x and y in pixels, same as on [Canvas](#canvas) |
+| `input.mouseDelta()` | returns x and y the mouse moved this frame |
+| `input.mouseScroll()` | wheel turn this frame, up is positive |
 
-Check `isKeyPressed` in `onUpdate`: `onFixedUpdate` may skip a frame or run twice in one.
+Do not check `isKeyPressed` in `onFixedUpdate`, it may skip a frame or run twice in one.
 
 | Group | Keys |
 |---|---|
+| Mouse | `MOUSE_LEFT`, `MOUSE_RIGHT`, `MOUSE_MIDDLE` |
 | Letters | `A` .. `Z` |
 | Digits | `NUM_0` .. `NUM_9` |
 | Function | `F1` .. `F12` |
@@ -375,6 +379,20 @@ function onCanvasDraw(canvas)
 
     canvas:rect(0, 0, width, height, 0, 0, 0, 0.5)
     canvas:text(FONT, "PAUSED", (width - textWidth) / 2, (height - textHeight) / 2, 32, 1, 1, 1)
+end
+```
+
+A button is a rectangle with the mouse over it:
+
+```lua
+local function button(canvas, x, y, width, height)
+    local mouseX, mouseY = input.mousePosition()
+    local hovered = mouseX >= x and mouseX < x + width and mouseY >= y and mouseY < y + height
+    local color = hovered and 0.4 or 0.2
+
+    canvas:rect(x, y, width, height, color, color, color)
+
+    return hovered and input.isKeyPressed("MOUSE_LEFT")
 end
 ```
 

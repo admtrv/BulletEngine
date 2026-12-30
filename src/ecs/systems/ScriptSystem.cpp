@@ -48,7 +48,7 @@ void ScriptSystem::bind(World& world)
     script::bindTypes(m_lua);
     script::bindCanvas(m_lua, m_canvasAssets, m_view);
     script::bindAssets(m_lua);
-    script::bindInput(m_lua);
+    script::bindInput(m_lua, m_view);
     script::bindPhysics(m_lua, m_physics);
     script::bindWorld(m_lua, world);
     script::bindScene(m_lua, m_scenes);

@@ -29,7 +29,7 @@ sol::optional<Handle> findComponent(ecs::World& world, ecs::Entity entity, const
 // global, visible to required modules
 void bindCanvas(sol::state& lua, CanvasAssets& assets, const app::View& view);
 void bindAssets(sol::state& lua);
-void bindInput(sol::state& lua);
+void bindInput(sol::state& lua, const app::View& view);
 void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation);
 void bindWorld(sol::state& lua, ecs::World& world);
 void bindScene(sol::state& lua, scene::SceneController& scenes);
