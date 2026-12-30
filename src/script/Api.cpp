@@ -13,6 +13,21 @@
 namespace BulletEngine {
 namespace script {
 
+static std::unordered_set<std::string> s_warnings;
+
+void warnOnce(const std::string& message)
+{
+    if (s_warnings.insert(message).second)
+    {
+        std::cerr << message << '\n';
+    }
+}
+
+void resetWarnings()
+{
+    s_warnings.clear();
+}
+
 const reflect::Type* findType(const std::string& name)
 {
     const reflect::Registry& registry = reflect::Registry::instance();
@@ -21,13 +36,7 @@ const reflect::Type* findType(const std::string& name)
     // shapes and lights are types too
     if (!type || !type->derivesFrom(*registry.find<ecs::Component>()))
     {
-        static std::unordered_set<std::string> reported;
-
-        if (reported.insert(name).second)
-        {
-            std::cerr << "script asked for unknown component: " << name << '\n';
-        }
-
+        warnOnce("script asked for unknown component: " + name);
         return nullptr;
     }
 

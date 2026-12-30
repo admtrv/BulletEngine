@@ -21,12 +21,16 @@ namespace app { class Clock; struct View; }
 
 namespace script {
 
-// warns once per name
+// same message once per play
+void warnOnce(const std::string& message);
+void resetWarnings();
+
 const reflect::Type* findType(const std::string& name);
 
 sol::optional<Handle> findComponent(ecs::World& world, ecs::Entity entity, const std::string& name);
 
 // global, visible to required modules
+void bindBase(sol::state& lua);
 void bindCanvas(sol::state& lua, CanvasAssets& assets, const app::View& view);
 void bindAssets(sol::state& lua);
 void bindInput(sol::state& lua, const app::View& view);

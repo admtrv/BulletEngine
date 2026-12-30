@@ -25,7 +25,7 @@ static sol::optional<Handle> addComponent(ecs::World& world, ecs::Entity entity,
 {
     const reflect::Type* type = findType(name);
 
-    if (!type)
+    if (!type || !world.isAlive(entity))
     {
         return sol::nullopt;
     }

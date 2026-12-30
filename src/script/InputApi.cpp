@@ -8,26 +8,20 @@
 
 #include "utils/Input.h"
 
-#include <iostream>
+#include <optional>
 #include <string>
-#include <unordered_set>
+#include <tuple>
 
 namespace BulletEngine {
 namespace script {
 
-// warns once per name
 static std::optional<BulletRender::utils::InputKey> findKey(const std::string& name)
 {
     const std::optional<BulletRender::utils::InputKey> key = BulletRender::utils::toKey(name);
 
     if (!key)
     {
-        static std::unordered_set<std::string> reported;
-
-        if (reported.insert(name).second)
-        {
-            std::cerr << "script asked for unknown key: " << name << '\n';
-        }
+        warnOnce("script asked for unknown key: " + name);
     }
 
     return key;

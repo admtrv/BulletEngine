@@ -5,13 +5,10 @@
 #include "ScriptSystem.h"
 
 #include "ecs/Components.h"
-#include "files/FileSystem.h"
 #include "script/Api.h"
 #include "script/Binding.h"
 
-#include <algorithm>
 #include <iostream>
-#include <optional>
 
 namespace BulletEngine {
 namespace ecs {
@@ -27,24 +24,9 @@ void ScriptSystem::bind(World& world)
 {
     // modules and globals live one play
     m_lua = sol::state();
-    m_lua.open_libraries(sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table, sol::lib::package);
+    script::resetWarnings();
 
-    // modules by project key, package has no disk paths
-    m_lua["package"]["searchers"] = m_lua.create_table_with(1, [this](const std::string& name) -> sol::object {
-        std::string key = name;
-        std::replace(key.begin(), key.end(), '.', '/');
-
-        for (const char* suffix : {".lua", "/init.lua"})
-        {
-            if (const std::optional<std::string> source = files::FileSystem::instance().readText(key + suffix))
-            {
-                return m_lua.load(*source, "@" + key + suffix);     // @ marks file name
-            }
-        }
-
-        return sol::make_object(m_lua, "\n\tno module " + key);
-    });
-
+    script::bindBase(m_lua);
     script::bindTypes(m_lua);
     script::bindCanvas(m_lua, m_canvasAssets, m_view);
     script::bindAssets(m_lua);
@@ -53,20 +35,6 @@ void ScriptSystem::bind(World& world)
     script::bindWorld(m_lua, world);
     script::bindScene(m_lua, m_scenes);
     script::bindTime(m_lua, m_clock);
-
-    m_lua.set_function("print", [](sol::variadic_args args) {
-        std::string line;
-
-        for (int i = args.stack_index(); i <= args.top(); i++)
-        {
-            line += i == args.stack_index() ? "" : "\t";
-            line += luaL_tolstring(args.lua_state(), i, nullptr);
-
-            lua_pop(args.lua_state(), 1);
-        }
-
-        std::cout << line << '\n';
-    });
 }
 
 void ScriptSystem::attach(World& world, Entity entity)

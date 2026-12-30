@@ -62,9 +62,19 @@ void PhysicsSystem::onContactEnd(BulletPhysics::collision::collider::Collider* a
 
 RayResult PhysicsSystem::raycast(const glm::vec3& origin, const glm::vec3& direction, float distance, BulletPhysics::collision::collider::LayerMask mask) const
 {
+    const float length = glm::length(direction);
+
+    // ray without direction hits nothing
+    if (length == 0.0f)
+    {
+        return {};
+    }
+
+    const glm::vec3 unit = direction / length;
+
     BulletPhysics::collision::Ray ray;
     ray.origin = {origin.x, origin.y, origin.z};
-    ray.direction = {direction.x, direction.y, direction.z};
+    ray.direction = {unit.x, unit.y, unit.z};
     ray.maxDistance = distance;
 
     BulletPhysics::collision::RayHit hit;

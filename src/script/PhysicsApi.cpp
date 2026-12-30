@@ -59,7 +59,7 @@ void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation)
     sol::table physics = lua.create_named_table("physics");
 
     physics["raycast"] = [&simulation](const glm::vec3& origin, const glm::vec3& direction, float distance, sol::optional<unsigned> mask, sol::this_state state) -> sol::object {
-        const ecs::systems::RayResult result = simulation.raycast(origin, glm::normalize(direction), distance, mask.value_or(~0u));
+        const ecs::systems::RayResult result = simulation.raycast(origin, direction, distance, mask.value_or(~0u));
 
         if (!result.hit)
         {
