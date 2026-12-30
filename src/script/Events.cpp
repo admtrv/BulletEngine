@@ -12,13 +12,8 @@ namespace script {
 
 constexpr int MAX_DEPTH = 16;     // recursion limit
 
-void EventBus::listen(const std::string& name, ecs::Entity owner, sol::protected_function handler)
+void EventBus::listen(const std::string& name, ecs::Entity owner, sol::main_protected_function handler)
 {
-    if (!handler.valid())
-    {
-        return;
-    }
-
     m_listeners[name].push_back({owner, std::move(handler)});
 }
 
@@ -28,7 +23,7 @@ void EventBus::drop(const std::string& name, size_t index)
 
     if (listeners != m_listeners.end() && index < listeners->second.size())
     {
-        listeners->second[index].handler = sol::protected_function();
+        listeners->second[index].handler = {};
     }
 }
 
@@ -58,7 +53,7 @@ void EventBus::emit(const std::string& name, sol::variadic_args args)
         }
 
         // copy, handler may change list
-        const sol::protected_function handler = listeners->second[i].handler;
+        const sol::main_protected_function handler = listeners->second[i].handler;
 
         if (!handler.valid())
         {
@@ -100,7 +95,7 @@ void EventBus::forget(ecs::Entity owner)
             {
                 if (listener.owner == owner)
                 {
-                    listener.handler = sol::protected_function();
+                    listener.handler = {};
                 }
             }
 

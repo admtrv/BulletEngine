@@ -14,7 +14,7 @@ namespace BulletEngine {
 
 // fwd
 namespace reflect { class Type; }
-namespace script { class EventBus; struct CanvasAssets; struct Handle; }
+namespace script { class EventBus; class Routines; struct CanvasAssets; struct Handle; }
 namespace ecs { namespace systems { class PhysicsSystem; } }
 namespace scene { class SceneController; }
 namespace app { class Clock; struct View; }
@@ -38,11 +38,13 @@ void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation);
 void bindWorld(sol::state& lua, ecs::World& world);
 void bindScene(sol::state& lua, scene::SceneController& scenes);
 void bindTime(sol::state& lua, app::Clock& clock);
+void bindRoutines(sol::state& lua);
 
 // own per entity
 void installComponents(sol::environment& environment, ecs::World& world, ecs::Entity entity);
 void installBody(sol::environment& environment, ecs::World& world, ecs::Entity entity);
 void installEvents(sol::environment& environment, EventBus& events, ecs::Entity entity);
+void installRoutines(sol::environment& environment, Routines& routines, ecs::Entity entity);
 
 } // namespace script
 } // namespace BulletEngine

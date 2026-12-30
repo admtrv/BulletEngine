@@ -10,6 +10,7 @@
 #include "render/passes/Canvas.h"
 #include "script/Binding.h"
 #include "script/Events.h"
+#include "script/Routines.h"
 #include "script/Sol.h"
 
 #include <array>
@@ -90,6 +91,7 @@ private:
     // machine
     void bind(World& world);
     void attach(World& world, Entity entity);
+    void release(Entity entity);
 
     // calls
     void dispatch(World& world, Callback callback, float dt);
@@ -108,6 +110,7 @@ private:
     std::unordered_map<Entity, Instance> m_instances;
     std::unordered_set<Entity> m_broken;    // failed to compile, skipped until restart
     script::EventBus m_events;
+    script::Routines m_routines;
     bool m_running = false;
 };
 

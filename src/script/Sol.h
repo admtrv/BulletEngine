@@ -37,6 +37,19 @@ struct argument_handler<types<R, Args...>> {
     }
 };
 
+// sol lets nil through
+template<typename Handler>
+bool sol_lua_check(types<main_protected_function>, lua_State* state, int index, Handler&& handler, stack::record& tracking)
+{
+    if (lua_isnoneornil(state, index))
+    {
+        handler(state, index, type::function, type_of(state, index), "");
+        return false;
+    }
+
+    return stack::unqualified_checker<main_protected_function, type::function>::check(state, index, std::forward<Handler>(handler), tracking);
+}
+
 } // namespace sol
 
 namespace BulletEngine {

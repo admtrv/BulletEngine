@@ -27,6 +27,7 @@ end
   - [Input](#input)
   - [Events](#events)
   - [Time](#time)
+  - [Routines](#routines)
   - [Scene](#scene)
   - [Assets](#assets)
   - [Canvas](#canvas)
@@ -80,7 +81,7 @@ Declare a global function with one of these names and engine calls it. All of th
 One frame goes in this order:
 
 ```
-onStart -> [onFixedUpdate -> physics -> collisions and triggers] -> onUpdate -> onLateUpdate -> onCanvasDraw
+onStart -> [onFixedUpdate -> physics -> collisions and triggers] -> onUpdate -> routines -> onLateUpdate -> onCanvasDraw
 ```
 
 - The part in brackets runs zero or more times per frame, depending on how much time has passed
@@ -338,6 +339,31 @@ end
 
 Scale is kept when scene changes.
 
+### Routines
+
+A routine is a function that can pause itself and go on later, without counters in `onUpdate`.
+
+| Function | What it does |
+|---|---|
+| `start(function)` | runs a function as a routine, after `onUpdate` |
+| `wait([seconds])` | pauses the routine, without `seconds` until the next frame |
+
+```lua
+function onStart()
+    start(function()
+        while true do
+            wait(2)
+            world.instantiate("Assets/Prefabs/Enemy.prefab")
+        end
+    end)
+end
+```
+
+- `wait` works only inside a routine, callbacks have to call `start` first
+- `wait` counts game time, so it follows scale and stops on pause
+- Routines of an entity stop when it is destroyed
+- A loop without `wait` never ends and freezes the game
+
 ### Scene
 
 | Function | What it does |
@@ -417,7 +443,7 @@ return Math
 local Math = require("Assets.Scripts.Math")
 ```
 
-- A module sees everything except what belongs to an entity: `entity`, `get`, `body` and `events`. Pass them in, like `Module.update(entity)`
+- A module sees everything except what belongs to an entity: `entity`, `get`, `body`, `events` and `start`. Pass them in, like `Module.update(entity)`
 - A module is loaded once and shared by all scripts, so its table is a way to keep data between scenes
 - Every `Play` loads modules anew, with fresh data and latest changes in files
 
@@ -614,6 +640,7 @@ Errors go to the console with file and line. The part that failed is disabled un
 - `script failed`: whole script
 - `script error in onUpdate`: only this callback
 - `event handler failed on hit`: only this handler
+- `script error in routine`: only this routine
 
 Common errors:
 
@@ -622,6 +649,7 @@ Common errors:
 - `field x is read only`: write to a read only field
 - `bad argument #1 to 'addForce'`: wrong argument of a function
 - `attempt to index a nil value`: missing component or entity
+- `wait works only inside routine`: `wait` without `start`
 
 Warnings do not interrupt the script:
 

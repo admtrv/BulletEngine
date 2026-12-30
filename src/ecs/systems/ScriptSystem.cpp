@@ -17,7 +17,7 @@ namespace systems {
 // machine
 
 ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Clock& clock, const app::View& view)
-    : m_physics(physics), m_scenes(scenes), m_clock(clock), m_view(view)
+    : m_physics(physics), m_scenes(scenes), m_clock(clock), m_view(view), m_routines(clock)
 {}
 
 void ScriptSystem::bind(World& world)
@@ -35,6 +35,7 @@ void ScriptSystem::bind(World& world)
     script::bindWorld(m_lua, world);
     script::bindScene(m_lua, m_scenes);
     script::bindTime(m_lua, m_clock);
+    script::bindRoutines(m_lua);
 }
 
 void ScriptSystem::attach(World& world, Entity entity)
@@ -58,6 +59,7 @@ void ScriptSystem::attach(World& world, Entity entity)
     script::installComponents(environment, world, entity);
     script::installBody(environment, world, entity);
     script::installEvents(environment, m_events, entity);
+    script::installRoutines(environment, m_routines, entity);
 
     const sol::protected_function_result result =
         m_lua.safe_script(component->script->source, environment, sol::script_pass_on_error, "@" + component->getScriptKey());
@@ -69,7 +71,7 @@ void ScriptSystem::attach(World& world, Entity entity)
 
         // skip, else error every frame
         m_broken.insert(entity);
-        m_events.forget(entity);
+        release(entity);
         return;
     }
 
@@ -82,6 +84,12 @@ void ScriptSystem::attach(World& world, Entity entity)
 
     call(instance, Callback::Start);
     m_instances.emplace(entity, std::move(instance));
+}
+
+void ScriptSystem::release(Entity entity)
+{
+    m_events.forget(entity);
+    m_routines.forget(entity);
 }
 
 // world
@@ -99,7 +107,7 @@ void ScriptSystem::observe(World& world)
         // before components removed
         call(it->second, Callback::Destroy);
 
-        m_events.forget(entity);
+        release(entity);
         m_instances.erase(it);
     });
 }
@@ -137,6 +145,7 @@ void ScriptSystem::stop()
     m_broken.clear();
 
     m_events.clear();
+    m_routines.clear();
     m_canvasAssets = {};
 }
 
@@ -161,6 +170,7 @@ void ScriptSystem::prepare(World& world)
 void ScriptSystem::update(World& world, float dt)
 {
     dispatch(world, Callback::Update, dt);
+    m_routines.update(world);
 }
 
 void ScriptSystem::fixedUpdate(World& world, float dt)

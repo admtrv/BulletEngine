@@ -15,7 +15,7 @@ void installEvents(sol::environment& environment, EventBus& events, ecs::Entity 
 {
     sol::table table = environment.create_named("events");
 
-    table["on"] = [&events, entity](const std::string& name, sol::protected_function handler) {
+    table["on"] = [&events, entity](const std::string& name, sol::main_protected_function handler) {
         events.listen(name, entity, std::move(handler));
     };
 

@@ -18,7 +18,7 @@ namespace script {
 // named events between scripts
 class EventBus {
 public:
-    void listen(const std::string& name, ecs::Entity owner, sol::protected_function handler);  // until owner dies
+    void listen(const std::string& name, ecs::Entity owner, sol::main_protected_function handler);  // until owner dies
 
     void emit(const std::string& name, sol::variadic_args args);     // synchronous, subscription order
 
@@ -28,7 +28,7 @@ public:
 private:
     struct Listener {
         ecs::Entity owner;
-        sol::protected_function handler;
+        sol::main_protected_function handler;     // subscriber may be routine
     };
 
     void drop(const std::string& name, size_t index);
