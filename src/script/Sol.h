@@ -55,6 +55,13 @@ bool sol_lua_check(types<main_protected_function>, lua_State* state, int index, 
 namespace BulletEngine {
 namespace script {
 
+[[noreturn]] inline void raise(lua_State* state, const std::string& message)
+{
+    luaL_where(state, 1);   // file and line
+
+    throw sol::error(sol::detail::direct_error, sol::stack::pop<std::string>(state) + message);
+}
+
 // errors show lua name
 template<class T, class... Args>
 sol::usertype<T> bindType(sol::state& lua, const char* name, Args&&... args)

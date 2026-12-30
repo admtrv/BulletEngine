@@ -73,6 +73,11 @@ std::string getConfigFolder()
     return folder.string();
 }
 
+bool isFileName(const std::string& name)
+{
+    return !name.empty() && !name.starts_with('.') && name.find_first_of("/\\:") == std::string::npos;
+}
+
 FileSystem& FileSystem::instance()
 {
     static FileSystem files;

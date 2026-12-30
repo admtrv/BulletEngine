@@ -4,6 +4,7 @@
 
 #include "ScriptSystem.h"
 
+#include "app/Application.h"
 #include "ecs/Components.h"
 #include "script/Api.h"
 #include "script/Binding.h"
@@ -16,8 +17,8 @@ namespace systems {
 
 // machine
 
-ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Clock& clock, const app::View& view)
-    : m_physics(physics), m_scenes(scenes), m_clock(clock), m_view(view), m_routines(clock)
+ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Application& application, const app::View& view)
+    : m_physics(physics), m_scenes(scenes), m_application(application), m_view(view), m_routines(application.getClock())
 {}
 
 void ScriptSystem::bind(World& world)
@@ -34,7 +35,8 @@ void ScriptSystem::bind(World& world)
     script::bindPhysics(m_lua, m_physics);
     script::bindWorld(m_lua, world);
     script::bindScene(m_lua, m_scenes);
-    script::bindTime(m_lua, m_clock);
+    script::bindTime(m_lua, m_application.getClock());
+    script::bindGame(m_lua, m_application);
     script::bindRoutines(m_lua);
 }
 

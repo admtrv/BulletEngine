@@ -36,13 +36,6 @@ static sol::object toLua(const reflect::Value& value, const reflect::Field& fiel
     }
 }
 
-[[noreturn]] static void raise(lua_State* state, const std::string& message)
-{
-    luaL_where(state, 1);   // file and line
-
-    throw sol::error(sol::detail::direct_error, sol::stack::pop<std::string>(state) + message);
-}
-
 [[noreturn]] static void fail(const sol::object& object, const std::string& field, const std::string& wanted)
 {
     raise(object.lua_state(), "field " + field + " expects " + wanted);

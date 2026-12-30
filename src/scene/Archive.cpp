@@ -280,6 +280,8 @@ bool write(const Node& root, const std::string& path)
     }
 
     file << toString(root);
+    file.close();     // full disk shows here
+
     return file.good();
 }
 

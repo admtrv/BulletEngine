@@ -138,6 +138,11 @@ int main()
             app.tick(dt);
             editor.renderViews();
             editor.draw();
+
+            if (app.isQuitting())
+            {
+                editor.stopPlay();
+            }
         });
     }
 

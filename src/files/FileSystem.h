@@ -18,6 +18,8 @@ std::string getResourceFolder();        // inside bundle on macos
 std::string getApplicationFolder();     // where bundle or executable lies
 std::string getConfigFolder();          // per user
 
+bool isFileName(const std::string& name);     // one name, not hidden
+
 // project files by key
 class FileSystem {
 public:

@@ -22,6 +22,11 @@ public:
     Application() = default;
 
     void tick(float deltaTime);
+    void reset();     // before and after play
+
+    // host stops after frame
+    void quit() { m_quitting = true; }
+    bool isQuitting() const { return m_quitting; }
 
     // fixed step
     float getFixedTimeStep() const { return m_fixedTimeStep; }
@@ -57,6 +62,7 @@ private:
     float m_accumulator = 0.0f;
 
     uint64_t m_frame = 0;
+    bool m_quitting = false;
 };
 
 } // namespace app

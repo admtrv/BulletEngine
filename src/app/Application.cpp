@@ -44,6 +44,12 @@ void Application::tick(float deltaTime)
     m_scheduler.run(Phase::RenderUi, context);
 }
 
+void Application::reset()
+{
+    m_clock.reset();
+    m_quitting = false;
+}
+
 int Application::consumeFixedSteps(float deltaTime)
 {
     if (deltaTime > 0.0f)

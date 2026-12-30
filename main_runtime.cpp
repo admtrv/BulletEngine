@@ -64,6 +64,11 @@ int main(int argc, char** argv)
             runtime.setView(view);
             runtime.getScenes().apply();
             runtime.getApplication().tick(dt);
+
+            if (runtime.getApplication().isQuitting())
+            {
+                br::app::Window::setShouldClose(true);
+            }
         });
     }
 

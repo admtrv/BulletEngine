@@ -118,6 +118,7 @@ public:
 
     // play mode
     bool isPlaying() const { return m_mode == Mode::Play; }
+    void stopPlay() { setMode(Mode::Edit); }
     void addModeListener(ModeListener listener) { m_modeListeners.push_back(std::move(listener)); }
 
     BulletRender::scene::Camera& getCamera();

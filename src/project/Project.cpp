@@ -27,6 +27,9 @@ constexpr float POLL_INTERVAL = 1.0f;     // seconds
 
 constexpr const char* PROJECT_EXTENSION = ".project";
 constexpr const char* SCRIPT_EXTENSION = ".lua";
+constexpr const char* SAVE_EXTENSION = ".save";
+
+constexpr const char* SAVES_FOLDER = "Saves";
 
 // folders first, then names
 static bool byKind(const Entry& a, const Entry& b)
@@ -197,6 +200,13 @@ std::string Project::getKey(const std::string& path) const
     return key == "." || key.starts_with("..") ? std::string{} : key;
 }
 
+std::string Project::getSavePath(const std::string& slot) const
+{
+    const std::string game = m_settings.identifier.empty() ? makeIdentifier(m_settings.name) : m_settings.identifier;
+
+    return (fs::path(files::getConfigFolder()) / SAVES_FOLDER / game / (slot + SAVE_EXTENSION)).generic_string();
+}
+
 void Project::rescan()
 {
     m_tree = Entry{};
@@ -237,7 +247,7 @@ bool Project::holdsProject(const std::string& key) const
 bool Project::canPlace(const std::string& folder, const std::string& name, const std::string& key) const
 {
     // hidden ones not in tree
-    if (name.empty() || name.starts_with('.') || name.find_first_of("/\\:") != std::string::npos)
+    if (!files::isFileName(name))
     {
         return false;
     }

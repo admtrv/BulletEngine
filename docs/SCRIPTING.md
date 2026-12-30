@@ -26,6 +26,7 @@ end
   - [Physics](#physics)
   - [Input](#input)
   - [Events](#events)
+  - [Game](#game)
   - [Time](#time)
   - [Routines](#routines)
   - [Scene](#scene)
@@ -318,6 +319,46 @@ function onStart()
 end
 ```
 
+### Game
+
+| Function | What it does |
+|---|---|
+| `game.pause()` | stops game time, time scale is kept |
+| `game.resume()` | starts it again |
+| `game.isPaused()` | `true` on pause |
+| `game.quit()` | closes the game after this frame, in the editor stops `Play` |
+| `game.set(name, value)` | keeps a value between scenes, `nil` removes it |
+| `game.get(name)` | kept value or `nil` |
+| `game.save(slot)` | writes all kept values to disk, returns `false` on failure |
+| `game.load(slot)` | replaces kept values with saved ones, returns `false` if there is no save |
+
+On pause physics, `onFixedUpdate` and `wait` stop, `onUpdate` still runs with `dt` equal to `0`, so a pause menu can read keys:
+
+```lua
+function onUpdate(dt)
+    if input.isKeyPressed("P") then
+        if game.isPaused() then game.resume() else game.pause() end
+    end
+end
+```
+
+Pause is kept when scene changes, call `game.resume()` before leaving to a menu.
+
+```lua
+function onStart()
+    game.load("slot1")
+
+    local score = game.get("score") or 0
+    game.set("score", score + 1)
+
+    game.save("slot1")
+end
+```
+
+- A value is a number, string, boolean, vector, quaternion or a table of these
+- `slot` is any file name, saves are kept per user and separately for every game
+- Values that were not saved are gone when the game stops
+
 ### Time
 
 | Function | What it does |
@@ -325,19 +366,9 @@ end
 | `time.now()` | seconds of game time, follows scale |
 | `time.real()` | seconds of real time, ignores scale |
 | `time.getScale()` | current speed of the game |
-| `time.setScale(scale)` | `1` is normal, `0.5` is half speed, `0` is pause |
+| `time.setScale(scale)` | `1` is normal, `0.5` is half speed |
 
-Both clocks start from zero with the game. On pause physics and `onFixedUpdate` stop, `onUpdate` still runs with `dt` equal to `0`, so a pause menu can read keys:
-
-```lua
-function onUpdate(dt)
-    if input.isKeyPressed("P") then
-        time.setScale(time.getScale() == 0 and 1 or 0)
-    end
-end
-```
-
-Scale is kept when scene changes.
+Both clocks start from zero with the game. Scale is kept when scene changes.
 
 ### Routines
 
@@ -444,7 +475,7 @@ local Math = require("Assets.Scripts.Math")
 ```
 
 - A module sees everything except what belongs to an entity: `entity`, `get`, `body`, `events` and `start`. Pass them in, like `Module.update(entity)`
-- A module is loaded once and shared by all scripts, so its table is a way to keep data between scenes
+- A module is loaded once and shared by all scripts
 - Every `Play` loads modules anew, with fresh data and latest changes in files
 
 ## Component reference
@@ -650,9 +681,11 @@ Common errors:
 - `bad argument #1 to 'addForce'`: wrong argument of a function
 - `attempt to index a nil value`: missing component or entity
 - `wait works only inside routine`: `wait` without `start`
+- `cannot keep function`: wrong value in `game.set`
 
 Warnings do not interrupt the script:
 
 - `unknown component`, `unknown key`: typo in a name
 - `file missing`, `script load failed`, `prefab load failed`, `scene load failed`: wrong path or broken file
+- `save failed`, `save is broken`: file could not be written or read
 - `event recursion limit reached`: event emitted in a circle

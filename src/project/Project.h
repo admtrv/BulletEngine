@@ -45,6 +45,8 @@ public:
     std::string getPath(const std::string& key) const;     // key -> absolute path
     std::string getKey(const std::string& path) const;     // absolute path -> key
 
+    std::string getSavePath(const std::string& slot) const;     // per user, outside of project
+
     // tree
     const Entry& getTree() const { return m_tree; }
     void rescan();

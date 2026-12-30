@@ -26,7 +26,7 @@ Runtime::Runtime()
       m_canvas(std::make_shared<BulletRender::render::Canvas>()),
       m_scenes(m_world),
       m_render(m_scene, m_skybox),
-      m_scripts(m_physics, m_scenes, m_application.getClock(), m_view),
+      m_scripts(m_physics, m_scenes, m_application, m_view),
       m_canvasSystem(m_scripts)
 {
     BulletRender::render::Renderer::setDefaultShader(BulletRender::render::ShaderLoader::load(DEFAULT_SHADER));
@@ -71,13 +71,13 @@ void Runtime::setPlaying(bool playing)
 
     if (m_playing)
     {
-        m_application.getClock().reset();
+        m_application.reset();
         m_scripts.start(m_world);
         return;
     }
 
     m_scripts.stop();
-    m_application.getClock().reset();   // onDestroy may set scale
+    m_application.reset();   // onDestroy may set scale
 }
 
 void Runtime::schedule()
