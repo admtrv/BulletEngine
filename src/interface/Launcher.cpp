@@ -80,6 +80,8 @@ void Launcher::drawCard(const std::string& path)
 
     ImGui::BeginDisabled(!there);
 
+    ImGui::SetNextItemAllowOverlap();     // delete lies on card
+
     if (ImGui::Selectable("##card", false, ImGuiSelectableFlags_None, {cardWidth, CARD_HEIGHT}))
     {
         open(path);
