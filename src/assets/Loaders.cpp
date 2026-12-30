@@ -5,6 +5,7 @@
 #include "Loaders.h"
 
 #include "assets/Registry.h"
+#include "audio/Sound.h"
 #include "files/FileSystem.h"
 #include "script/Script.h"
 
@@ -235,6 +236,10 @@ void registerLoaders()
     registry.setLoader<BulletRender::render::CubeMap>(
         [](const std::string& key) { return std::any(readAsset(key, [&key](const auto& bytes) { return BulletRender::render::CubeMapLoader::decodeCross(bytes, key); })); },
         [](std::any& ready) { return BulletRender::render::CubeMapLoader::upload(std::any_cast<BulletRender::render::CubeMapPixels&>(ready)); });
+
+    registry.setLoader<audio::Sound>(
+        [](const std::string& key) { return std::any(readAsset(key, [&key](const auto& bytes) { return audio::loadSound(bytes, key); })); },
+        [](std::any& ready) { return std::any_cast<std::shared_ptr<audio::Sound>&>(ready); });
 
     // sync, script needed same frame
     registry.setLoader<script::Script>(loadScript, Registry::Mode::Sync);

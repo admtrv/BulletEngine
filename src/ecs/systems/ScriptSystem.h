@@ -30,11 +30,12 @@ namespace app { class Application; struct View; }
 namespace ecs {
 namespace systems {
 
+class AudioSystem;
 class PhysicsSystem;
 
 class ScriptSystem {
 public:
-    ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Application& application, const app::View& view);
+    ScriptSystem(PhysicsSystem& physics, AudioSystem& audio, scene::SceneController& scenes, app::Application& application, const app::View& view);
 
     // world
     void observe(World& world);     // onDestroy before components removed
@@ -102,6 +103,7 @@ private:
     void report(Instance& instance, Callback callback, const sol::protected_function_result& result);
 
     PhysicsSystem& m_physics;
+    AudioSystem& m_audio;
     scene::SceneController& m_scenes;
     app::Application& m_application;
     const app::View& m_view;

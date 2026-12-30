@@ -7,6 +7,7 @@
 #include "app/Application.h"
 #include "app/View.h"
 #include "ecs/Ecs.h"
+#include "ecs/systems/AudioSystem.h"
 #include "ecs/systems/CanvasSystem.h"
 #include "ecs/systems/HierarchySystem.h"
 #include "ecs/systems/PhysicsSystem.h"
@@ -61,6 +62,7 @@ private:
     ecs::systems::HierarchySystem m_hierarchy;
     ecs::systems::RenderSystem m_render;
     ecs::systems::ReloadSystem m_reload;
+    ecs::systems::AudioSystem m_audio;
     ecs::systems::ScriptSystem m_scripts;
     ecs::systems::CanvasSystem m_canvasSystem;
 

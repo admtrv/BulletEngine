@@ -58,7 +58,7 @@ embed(${ICON_CPP} "${CMAKE_CURRENT_SOURCE_DIR}/resources/Icon.png" project/Icon.
 set(LIB_NAME ${PROJECT_NAME}Lib)
 add_library(${LIB_NAME} STATIC ${CORE_SOURCES} ${ICON_CPP})
 target_include_directories(${LIB_NAME} PUBLIC src)
-target_link_libraries(${LIB_NAME} PUBLIC BulletRenderLib BulletPhysicsLib sol2)
+target_link_libraries(${LIB_NAME} PUBLIC BulletRenderLib BulletPhysicsLib sol2 miniaudio)
 set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 
 # c++26 reflection

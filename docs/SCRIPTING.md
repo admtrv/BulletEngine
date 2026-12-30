@@ -31,6 +31,7 @@ end
   - [Time](#time)
   - [Routines](#routines)
   - [Scene](#scene)
+  - [Audio](#audio)
   - [Assets](#assets)
   - [Canvas](#canvas)
 - [Modules](#modules)
@@ -44,6 +45,7 @@ end
   - [LightComponent](#lightcomponent)
   - [CameraComponent](#cameracomponent)
   - [EnvironmentComponent](#environmentcomponent)
+  - [AudioComponent](#audiocomponent)
   - [CanvasComponent](#canvascomponent)
   - [ScriptComponent](#scriptcomponent)
 - [Errors](#errors)
@@ -431,6 +433,30 @@ end
 | `scene.load(path)` | replaces the scene before the next frame |
 | `scene.current()` | path of the current scene |
 
+### Audio
+
+`audio.play(path, [volume], [pitch])` plays a sound once, `volume` and `pitch` are `1` by default:
+
+```lua
+function onCollisionEnter(other, point, normal, depth)
+    audio.play("Assets/Sounds/Hit.wav", 0.5, 0.9 + math.random() * 0.2)
+end
+```
+
+Good for short effects. Such a sound cannot be stopped, it plays on pause and through a scene change.
+
+Music and everything that has to be stopped goes to [AudioComponent](#audiocomponent):
+
+```lua
+local music = get("AudioComponent")
+
+music.sound = "Assets/Sounds/Boss.mp3"
+music.loop = true
+music.playing = true
+```
+
+Formats are `wav`, `mp3` and `flac`.
+
 ### Assets
 
 `assets.loadTexture(path)` starts loading a texture in background and keeps it in memory while the result is held.
@@ -678,6 +704,31 @@ A scene shows one directional, three point and three spot lights, the rest are i
 | `texture` | string | cross picture |
 | `right`, `left`, `top`, `bottom`, `front`, `back` | string | faces |
 
+### AudioComponent
+
+| Field | Type | What it is |
+|---|---|---|
+| `sound` | string | path to a sound |
+| `volume` | number | `0` is silence (`1`) |
+| `pitch` | number | speed and height together, `2` is an octave up (`1`) |
+| `loop` | boolean | starts again at the end (`false`) |
+| `playing` | boolean | `false` stops, `true` goes on from `time`, becomes `false` at the end (`true`) |
+| `time` | number | seconds from the start, write to move, a new `sound` resets it |
+
+Heard the same from anywhere. Stops on pause and with its entity.
+
+Music goes on in the next scene from the same place:
+
+```lua
+function onStart()
+    get("AudioComponent").time = game.get("music") or 0
+end
+
+function onDestroy()
+    game.set("music", get("AudioComponent").time)
+end
+```
+
 ### CanvasComponent
 
 | Field | Type | What it is |
@@ -716,6 +767,6 @@ Common errors:
 Warnings do not interrupt the script:
 
 - `unknown component`, `unknown key`: typo in a name
-- `file missing`, `script load failed`, `prefab load failed`, `scene load failed`: wrong path or broken file
+- `file missing`, `script load failed`, `sound load failed`, `prefab load failed`, `scene load failed`: wrong path or broken file
 - `save failed`, `save is broken`: file could not be written or read
 - `event recursion limit reached`: event emitted in a circle

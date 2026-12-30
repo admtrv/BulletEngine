@@ -15,7 +15,7 @@ namespace BulletEngine {
 // fwd
 namespace reflect { class Type; }
 namespace script { class EventBus; class Routines; struct CanvasAssets; struct Handle; }
-namespace ecs { namespace systems { class PhysicsSystem; } }
+namespace ecs { namespace systems { class AudioSystem; class PhysicsSystem; } }
 namespace scene { class SceneController; }
 namespace app { class Application; class Clock; struct View; }
 
@@ -37,6 +37,7 @@ void bindInput(sol::state& lua, app::Application& application, const app::View& 
 void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation);
 void bindWorld(sol::state& lua, ecs::World& world);
 void bindCamera(sol::state& lua, ecs::World& world, const app::View& view);
+void bindAudio(sol::state& lua, ecs::systems::AudioSystem& audio);
 void bindScene(sol::state& lua, scene::SceneController& scenes);
 void bindTime(sol::state& lua, app::Clock& clock);
 void bindGame(sol::state& lua, app::Application& application);

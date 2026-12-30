@@ -5,6 +5,7 @@
 #pragma once
 
 #include "assets/Handle.h"
+#include "audio/Sound.h"
 #include "reflect/Annotations.h"
 #include "ecs/Ecs.h"
 #include "script/Script.h"
@@ -313,6 +314,39 @@ public:
     int order = 0;     // lower draws first
 
     bool visible = true;
+};
+
+class AudioComponent : public Component {
+public:
+    const assets::Handle<audio::Sound>& getSound() const { return m_sound; }
+
+    const std::string& getSoundKey() const { return m_sound.getKey(); }
+    void setSoundKey(const std::string& key);
+
+    float getVolume() const { return m_volume; }
+    void setVolume(float volume) { m_volume = volume; }
+
+    float getPitch() const { return m_pitch; }
+    void setPitch(float pitch) { m_pitch = pitch; }
+
+    float getTime() const { return m_time; }
+    void setTime(float time) { m_time = time; }
+
+    bool isLooped() const { return m_looped; }
+    void setLooped(bool looped) { m_looped = looped; }
+
+    bool isPlaying() const { return m_playing; }
+    void setPlaying(bool playing) { m_playing = playing; }
+
+private:
+    assets::Handle<audio::Sound> m_sound;
+
+    float m_volume = 1.0f;
+    float m_pitch = 1.0f;
+    float m_time = 0.0f;     // seconds
+
+    bool m_looped = false;
+    bool m_playing = true;     // cleared once finished
 };
 
 class RigidBodyComponent : public Component {

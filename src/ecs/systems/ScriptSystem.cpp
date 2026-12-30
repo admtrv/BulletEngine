@@ -17,8 +17,8 @@ namespace systems {
 
 // machine
 
-ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Application& application, const app::View& view)
-    : m_physics(physics), m_scenes(scenes), m_application(application), m_view(view), m_routines(application.getClock())
+ScriptSystem::ScriptSystem(PhysicsSystem& physics, AudioSystem& audio, scene::SceneController& scenes, app::Application& application, const app::View& view)
+    : m_physics(physics), m_audio(audio), m_scenes(scenes), m_application(application), m_view(view), m_routines(application.getClock())
 {}
 
 void ScriptSystem::bind(World& world)
@@ -35,6 +35,7 @@ void ScriptSystem::bind(World& world)
     script::bindPhysics(m_lua, m_physics);
     script::bindWorld(m_lua, world);
     script::bindCamera(m_lua, world, m_view);
+    script::bindAudio(m_lua, m_audio);
     script::bindScene(m_lua, m_scenes);
     script::bindTime(m_lua, m_application.getClock());
     script::bindGame(m_lua, m_application);

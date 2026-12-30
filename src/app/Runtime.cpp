@@ -26,7 +26,7 @@ Runtime::Runtime()
       m_canvas(std::make_shared<BulletRender::render::Canvas>()),
       m_scenes(m_world),
       m_render(m_scene, m_skybox),
-      m_scripts(m_physics, m_scenes, m_application, m_view),
+      m_scripts(m_physics, m_audio, m_scenes, m_application, m_view),
       m_canvasSystem(m_scripts)
 {
     BulletRender::render::Renderer::setDefaultShader(BulletRender::render::ShaderLoader::load(DEFAULT_SHADER));
@@ -41,6 +41,7 @@ Runtime::Runtime()
     ecs::registerTypes();
 
     m_physics.watch(m_world);
+    m_audio.watch(m_world);
     m_scripts.observe(m_world);
 
     m_application.setWorld(&m_world);
@@ -72,11 +73,13 @@ void Runtime::setPlaying(bool playing)
     if (m_playing)
     {
         m_application.reset();
+        m_audio.start();
         m_scripts.start(m_world);
         return;
     }
 
     m_scripts.stop();
+    m_audio.stop();
     m_application.reset();   // onDestroy may set scale
 }
 
@@ -132,6 +135,11 @@ void Runtime::schedule()
     scheduler.add(Phase::PostUpdate, [this](const FrameContext& frame) {
         m_hierarchy.update(*frame.world);
     }, 10, "hierarchy");
+
+    // after scripts, sound starts same frame
+    scheduler.add(Phase::PostUpdate, [this](const FrameContext& frame) {
+        m_audio.update(*frame.world, m_application.getClock().isPaused());
+    }, 20, "audio");
 
     scheduler.add(Phase::Render, [this](const FrameContext& frame) {
         m_render.render(*frame.world);

@@ -228,6 +228,20 @@ static void registerEnvironment()
     property<Env>(type, "back", &Env::getBackKey, &Env::setBackKey).metadata(reflect::Asset{}).setCondition(faces);
 }
 
+static void registerAudio()
+{
+    Type& type = reflect::reflect<AudioComponent>("AudioComponent");
+
+    property<AudioComponent>(type, "sound", &AudioComponent::getSoundKey, &AudioComponent::setSoundKey).metadata(reflect::Asset{});
+    property<AudioComponent>(type, "volume", &AudioComponent::getVolume, &AudioComponent::setVolume).metadata(reflect::Range{0.0f, 1.0f});
+    property<AudioComponent>(type, "pitch", &AudioComponent::getPitch, &AudioComponent::setPitch).metadata(reflect::Speed{0.01f});
+    property<AudioComponent>(type, "loop", &AudioComponent::isLooped, &AudioComponent::setLooped);
+    property<AudioComponent>(type, "playing", &AudioComponent::isPlaying, &AudioComponent::setPlaying);
+
+    // scripts only
+    property<AudioComponent>(type, "time", &AudioComponent::getTime, &AudioComponent::setTime).metadata(reflect::Hidden{}).metadata(reflect::Computed{});
+}
+
 static void registerComponents()
 {
     reflect::reflect<IdentityComponent>("IdentityComponent").setHidden(true);
@@ -254,6 +268,7 @@ void registerTypes()
     registerTransforms();
     registerBodies();
     registerEnvironment();
+    registerAudio();
     registerComponents();
 }
 

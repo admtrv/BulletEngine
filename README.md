@@ -84,11 +84,12 @@ Modules come as submodules, their dependencies apply here too:
 Bundled in `external/`:
 
 - **Lua** and **sol2** for scripting
+- **miniaudio** for sound
 
 To build it yourself:
 
 ```
-git clone --recursive https://github.com/admtrv/BulletEngine.git
+git clone --recursive --shallow-submodules https://github.com/admtrv/BulletEngine.git
 cmake -S . -B build
 cmake --build build -j
 ```
@@ -111,6 +112,7 @@ src/
 ├── ecs/          entities, components, systems
 ├── script/       lua runtime and script api
 ├── scene/        reading and writing scenes and prefabs
+├── audio/        sound output
 ├── assets/       registry and loaders
 ├── files/        project folder and game package
 ├── project/      project, its tree and settings
@@ -124,5 +126,4 @@ src/
 
 What comes next:
 
-- **Audio**
 - **Animations**

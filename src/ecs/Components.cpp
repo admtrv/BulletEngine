@@ -50,6 +50,18 @@ void ScriptComponent::setScriptKey(const std::string& key)
     reload(script, key);
 }
 
+// audio
+
+void AudioComponent::setSoundKey(const std::string& key)
+{
+    if (key != m_sound.getKey())
+    {
+        m_time = 0.0f;
+    }
+
+    reload(m_sound, key);
+}
+
 // environment
 
 void EnvironmentComponent::setLayout(int layout)
