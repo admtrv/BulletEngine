@@ -93,15 +93,37 @@ RayResult PhysicsSystem::raycast(const glm::vec3& origin, const glm::vec3& direc
 void PhysicsSystem::watch(World& world)
 {
     world.addListener([this, &world](Entity entity) { detach(world, entity); });
+
+    world.addDetachListener([this, &world](Entity entity, const Component& component) {
+        if (dynamic_cast<const RigidBodyComponent*>(&component))
+        {
+            removeBody(world, entity);
+        }
+        else if (dynamic_cast<const ColliderComponent*>(&component))
+        {
+            detach(world, entity);
+        }
+    });
 }
 
 // raw pointers in world, remove before free
-void PhysicsSystem::detach(World& world, Entity entity)
+void PhysicsSystem::removeBody(World& world, Entity entity)
 {
     if (auto* component = world.get<RigidBodyComponent>(entity))
     {
         m_physicsWorld.removeBody(&component->body);
     }
+
+    // next body takes pose from transform
+    if (const auto it = m_parts.find(entity); it != m_parts.end())
+    {
+        it->second.published.reset();
+    }
+}
+
+void PhysicsSystem::detach(World& world, Entity entity)
+{
+    removeBody(world, entity);
 
     const auto it = m_parts.find(entity);
 

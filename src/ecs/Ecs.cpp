@@ -94,10 +94,17 @@ void World::detach(Entity entity, std::type_index type)
     auto& components = it->second;
     const auto found = findComponent(components, type);
 
-    if (found != components.end())
+    if (found == components.end())
     {
-        components.erase(found);
+        return;
     }
+
+    for (const DetachListener& listener : m_detachListeners)
+    {
+        listener(entity, **found);
+    }
+
+    components.erase(found);
 }
 
 bool World::has(Entity entity, std::type_index type) const

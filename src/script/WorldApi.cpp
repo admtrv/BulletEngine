@@ -12,6 +12,7 @@
 
 #include <iostream>
 #include <string>
+#include <typeinfo>
 
 namespace BulletEngine {
 namespace script {
@@ -48,6 +49,27 @@ static sol::optional<Handle> addComponent(ecs::World& world, ecs::Entity entity,
     return Handle{&world, entity, type};
 }
 
+static void removeComponent(ecs::World& world, ecs::Entity entity, const std::string& name, sol::this_state state)
+{
+    const reflect::Type* type = findType(name);
+
+    if (!type)
+    {
+        return;
+    }
+
+    // entity breaks without these
+    for (const std::type_info* kept : {&typeid(ecs::IdentityComponent), &typeid(ecs::TransformComponent), &typeid(ecs::ScriptComponent)})
+    {
+        if (type->getIndex() == *kept)
+        {
+            raise(state, name + " cannot be removed");
+        }
+    }
+
+    world.detach(entity, type->getIndex());
+}
+
 void bindWorld(sol::state& lua, ecs::World& world)
 {
     sol::table table = lua.create_named_table("world");
@@ -82,12 +104,20 @@ void bindWorld(sol::state& lua, ecs::World& world)
         ecs::systems::HierarchySystem::attach(world, entity, parent.value_or(ecs::INVALID_ENTITY));
     };
 
+    table["getChildren"] = [&world](ecs::Entity entity) {
+        return sol::as_table(ecs::systems::HierarchySystem::getChildren(world, entity));
+    };
+
     table["isAlive"] = [&world](ecs::Entity entity) {
         return world.isAlive(entity);
     };
 
     table["add"] = [&world](ecs::Entity entity, const std::string& name) {
         return addComponent(world, entity, name);
+    };
+
+    table["remove"] = [&world](ecs::Entity entity, const std::string& name, sol::this_state state) {
+        removeComponent(world, entity, name, state);
     };
 
     table["get"] = [&world](ecs::Entity entity, const std::string& name) {

@@ -14,6 +14,7 @@
 #include "render/Renderer.h"
 #include "scene/Camera.h"
 #include "scene/Scene.h"
+#include "utils/Input.h"
 
 // BulletEngine
 #include "app/Application.h"
@@ -80,7 +81,7 @@ int main()
 
         ecs::systems::DebugDrawSystem debugDrawSystem(lines);
 
-        interface::Editor editor(world, scene, runtime.getScenes(), runtime.getPhysics(), debugDrawSystem);
+        interface::Editor editor(world, scene, runtime.getScenes(), debugDrawSystem);
 
         // hidden in game view
         editor.addEditorPass(grid, "Grid");
@@ -95,9 +96,9 @@ int main()
         app::Application& app = runtime.getApplication();
         app::Scheduler& scheduler = app.getScheduler();
 
-        scheduler.add(app::Phase::PreUpdate, [&editor](const app::FrameContext& frame) {
+        scheduler.add(app::Phase::PreUpdate, [&app, &editor](const app::FrameContext& frame) {
             // cmd+s is not step back
-            if (editor.isSceneFocused() && !ImGui::GetIO().KeyCtrl)
+            if (editor.isSceneFocused() && !app.isCursorLocked() && !ImGui::GetIO().KeyCtrl)
             {
                 editor.getCamera().update(frame.realDeltaTime);
             }
@@ -135,9 +136,23 @@ int main()
             }
 
             runtime.setView(editor.getGameView());
+
+            const bool locked = app.isCursorLocked();
             app.tick(dt);
+
+            // stop button stays reachable
+            if (br::utils::Input::isKeyPressed(br::utils::InputKey::ESCAPE))
+            {
+                app.setCursorFreed(locked);
+            }
+
             editor.renderViews();
             editor.draw();
+
+            if (editor.isGameClicked())
+            {
+                app.setCursorFreed(false);
+            }
 
             if (app.isQuitting())
             {

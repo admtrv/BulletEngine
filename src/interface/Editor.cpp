@@ -50,8 +50,8 @@ const Editor::Panel Editor::PANELS[] = {
     {EXPLORER_PANEL, &Editor::m_showExplorer}
 };
 
-Editor::Editor(ecs::World& world, BulletRender::scene::Scene& drawn, scene::SceneController& scenes, ecs::systems::PhysicsSystem& physics, ecs::systems::DebugDrawSystem& debugDraw)
-    : m_world(world), m_drawn(drawn), m_scenes(scenes), m_physics(physics), m_debugDraw(debugDraw),
+Editor::Editor(ecs::World& world, BulletRender::scene::Scene& drawn, scene::SceneController& scenes, ecs::systems::DebugDrawSystem& debugDraw)
+    : m_world(world), m_drawn(drawn), m_scenes(scenes), m_debugDraw(debugDraw),
       m_camera(std::make_unique<BulletRender::scene::FlyCamera>(EDITOR_CAMERA_POSITION, EDITOR_CAMERA_YAW, EDITOR_CAMERA_PITCH,
                                                                EDITOR_CAMERA_FOV, EDITOR_CAMERA_SPEED, EDITOR_CAMERA_NEAR, EDITOR_CAMERA_FAR)),
       m_flatCamera(std::make_unique<BulletRender::scene::PanCamera>()) {}

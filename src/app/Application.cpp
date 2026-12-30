@@ -4,6 +4,8 @@
 
 #include "Application.h"
 
+#include "app/Window.h"
+
 namespace BulletEngine {
 namespace app {
 
@@ -48,6 +50,20 @@ void Application::reset()
 {
     m_clock.reset();
     m_quitting = false;
+    updateCursor(false, false);
+}
+
+void Application::updateCursor(bool locked, bool freed)
+{
+    const bool before = isCursorLocked();
+
+    m_cursorLocked = locked;
+    m_cursorFreed = freed;
+
+    if (isCursorLocked() != before)
+    {
+        BulletRender::app::Window::setCursorMode(before ? BulletRender::app::CursorMode::Normal : BulletRender::app::CursorMode::Captured);
+    }
 }
 
 int Application::consumeFixedSteps(float deltaTime)

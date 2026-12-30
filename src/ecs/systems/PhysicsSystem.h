@@ -14,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace BulletEngine {
@@ -30,13 +31,11 @@ public:
     void sync(World& world, bool adoptPoses = true);
 
     // contents
-    void watch(World& world);                   // body removed with entity
-    void detach(World& world, Entity entity);   // until next sync
+    void watch(World& world);     // body removed with entity or component
 
     // contacts
     const std::vector<BulletPhysics::collision::Manifold>& getContacts() const { return m_physicsWorld.getContacts(); }
-    const std::vector<ContactEvent>& getEvents() const { return m_events; }
-    void clearEvents() { m_events.clear(); }
+    std::vector<ContactEvent> takeEvents() { return std::exchange(m_events, {}); }
 
     bool raycast(const BulletPhysics::collision::Ray& ray, BulletPhysics::collision::RayHit& outHit) const { return m_physicsWorld.raycast(ray, outHit); }
     RayResult raycast(const glm::vec3& origin, const glm::vec3& direction, float distance, BulletPhysics::collision::collider::LayerMask mask = BulletPhysics::collision::collider::LAYER_ALL) const;
@@ -64,6 +63,8 @@ private:
 
     Entity entityOf(const BulletPhysics::collision::collider::Collider* collider) const;
 
+    void detach(World& world, Entity entity);     // until next sync
+    void removeBody(World& world, Entity entity);
     void replaceCollider(Entity entity, Part& part, const ColliderComponent* component, RigidBodyComponent* body);
     void removeCollider(BulletPhysics::collision::collider::Collider* collider);
 

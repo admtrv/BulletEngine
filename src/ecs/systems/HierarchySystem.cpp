@@ -90,6 +90,12 @@ std::vector<Entity> HierarchySystem::getChildren(World& world, Entity entity)
 {
     std::vector<Entity> children;
 
+    // zero is parent of every root
+    if (entity == INVALID_ENTITY)
+    {
+        return children;
+    }
+
     for (Entity other : world.getEntities())
     {
         const auto* transform = world.get<TransformComponent>(other);
@@ -105,7 +111,6 @@ std::vector<Entity> HierarchySystem::getChildren(World& world, Entity entity)
 
 std::vector<Entity> HierarchySystem::getSubtree(World& world, Entity entity)
 {
-    // zero is parent of every root
     if (!world.isAlive(entity))
     {
         return {};

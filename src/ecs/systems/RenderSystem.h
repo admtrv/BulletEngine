@@ -12,6 +12,7 @@
 #include "scene/Scene.h"
 
 #include <memory>
+#include <optional>
 
 namespace BulletEngine {
 namespace ecs {
@@ -23,6 +24,8 @@ public:
 
     void render(World& world);
 
+    static std::optional<BulletRender::scene::StaticCamera> makeCamera(World& world);     // as game sees now
+
 private:
     static Entity findCamera(World& world);     // main or first
     void applyEnvironment(World& world);
@@ -30,7 +33,7 @@ private:
 
     BulletRender::scene::Scene& m_scene;
     std::shared_ptr<BulletRender::render::SkyBox> m_skybox;
-    std::shared_ptr<BulletRender::scene::StaticCamera> m_camera;
+    std::optional<BulletRender::scene::StaticCamera> m_camera;
 };
 
 } // namespace systems

@@ -4,6 +4,7 @@
 
 #include "Api.h"
 
+#include "app/Application.h"
 #include "app/View.h"
 
 #include "utils/Input.h"
@@ -27,7 +28,7 @@ static std::optional<BulletRender::utils::InputKey> findKey(const std::string& n
     return key;
 }
 
-void bindInput(sol::state& lua, const app::View& view)
+void bindInput(sol::state& lua, app::Application& application, const app::View& view)
 {
     sol::table input = lua.create_named_table("input");
 
@@ -58,6 +59,14 @@ void bindInput(sol::state& lua, const app::View& view)
 
     input["mouseScroll"] = []() {
         return BulletRender::utils::Input::getScrollDelta();
+    };
+
+    input["isCursorLocked"] = [&application]() {
+        return application.isCursorLocked();
+    };
+
+    input["setCursorLocked"] = [&application](bool locked) {
+        application.setCursorLocked(locked);
     };
 }
 

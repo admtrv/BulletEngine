@@ -31,7 +31,7 @@ Small but complete cross-platform 3D/2D game engine in C++ with Lua scripting. I
 - **Components** are pieces of behavior an entity is made of, attached and detached while world runs
 - **Reflection** is C++26 static reflection, editor and scene format read a component off its own declaration
 - **Editor** shows the whole project, world is built and played without leaving it
-- **Scripting** in Lua, small language that embeds into engine, this is where game itself is written
+- **Scripting** in Lua, small language that embeds into engine, this is where game itself is written, see [documentation](docs/SCRIPTING.md)
 - **UI** is drawn by scripts over the game, text and images placed in pixels
 - **Multithreading** uses a worker pool with one thread left to main loop, jobs run in background and finish on it
 - **Events** carry what happened by name, so one script answers another without knowing it

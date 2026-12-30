@@ -7,7 +7,6 @@
 #include "app/View.h"
 #include "ecs/Ecs.h"
 #include "ecs/systems/DebugDrawSystem.h"
-#include "ecs/systems/PhysicsSystem.h"
 #include "scene/SceneController.h"
 
 #include "interface/History.h"
@@ -103,7 +102,7 @@ inline constexpr float GROUND_FADE_END = 1.0f;
 
 class Editor {
 public:
-    Editor(ecs::World& world, BulletRender::scene::Scene& drawn, scene::SceneController& scenes, ecs::systems::PhysicsSystem& physics, ecs::systems::DebugDrawSystem& debugDraw);
+    Editor(ecs::World& world, BulletRender::scene::Scene& drawn, scene::SceneController& scenes, ecs::systems::DebugDrawSystem& debugDraw);
 
     void draw();
     void beforeFrame();     // between frames, needs imgui context
@@ -124,6 +123,7 @@ public:
     BulletRender::scene::Camera& getCamera();
     bool isFlatView() const { return m_flatView; }
     bool isSceneFocused() const { return m_sceneFocused; }
+    bool isGameClicked() const { return m_gameClicked; }
     app::View getGameView() const { return {m_gameOrigin, glm::ivec2(m_gameSize)}; }
 
     std::vector<ecs::Entity> getSelectedEntities() const;     // with children
@@ -286,7 +286,6 @@ private:
     ecs::World& m_world;
     BulletRender::scene::Scene& m_drawn;     // rebuilt from world every frame
     scene::SceneController& m_scenes;
-    ecs::systems::PhysicsSystem& m_physics;
     ecs::systems::DebugDrawSystem& m_debugDraw;
     ecs::Entity m_selection = ecs::INVALID_ENTITY;
 
@@ -385,6 +384,7 @@ private:
     glm::vec2 m_gameOrigin{0.0f, 0.0f};
 
     bool m_sceneFocused = false;
+    bool m_gameClicked = false;
 
     BulletRender::render::Picker m_picker;
     BulletRender::interface::Gizmo m_gizmo;

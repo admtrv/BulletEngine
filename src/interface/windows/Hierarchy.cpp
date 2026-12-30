@@ -526,8 +526,6 @@ void Editor::applyCommands()
 
     for (const auto& [entity, type] : m_pendingRemove)
     {
-        // physics holds raw pointers, detach first
-        m_physics.detach(m_world, entity);
         m_world.detach(entity, type);
     }
 

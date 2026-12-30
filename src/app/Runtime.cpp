@@ -126,8 +126,7 @@ void Runtime::schedule()
 
     // after step, scripts may spawn and destroy
     scheduler.add(Phase::FixedUpdate, [this](const FrameContext& frame) {
-        m_scripts.deliver(*frame.world, m_physics.getEvents());
-        m_physics.clearEvents();
+        m_scripts.deliver(*frame.world, m_physics.takeEvents());
     }, 10, "contacts");
 
     scheduler.add(Phase::PostUpdate, [this](const FrameContext& frame) {

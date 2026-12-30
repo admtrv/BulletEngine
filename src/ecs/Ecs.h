@@ -23,6 +23,7 @@ public:
 };
 
 using Listener = std::function<void(Entity)>;
+using DetachListener = std::function<void(Entity, const Component&)>;
 
 class World {
 public:
@@ -36,7 +37,8 @@ public:
     void clear();
     void flush();
 
-    void addListener(Listener listener) { m_listeners.push_back(std::move(listener)); }  // before components removed
+    void addListener(Listener listener) { m_listeners.push_back(std::move(listener)); }                       // before components removed
+    void addDetachListener(DetachListener listener) { m_detachListeners.push_back(std::move(listener)); }     // before one component removed
 
     bool isAlive(Entity entity) const;
 
@@ -81,6 +83,7 @@ private:
     std::vector<Entity> m_destroyed;
     std::unordered_map<Entity, std::vector<std::unique_ptr<Component>>> m_components;
     std::vector<Listener> m_listeners;
+    std::vector<DetachListener> m_detachListeners;
 };
 
 } // namespace ecs

@@ -24,6 +24,7 @@ end
   - [World](#world)
   - [Body](#body)
   - [Physics](#physics)
+  - [Camera](#camera)
   - [Input](#input)
   - [Events](#events)
   - [Game](#game)
@@ -198,8 +199,10 @@ Colors are `Vector3` with `0..1` per channel. Assets are named by path from the 
 | `world.clone(id)` | copies an entity with its children, returns id or `nil` |
 | `world.destroy(id)` | removes an entity with its children at the end of the frame |
 | `world.setParent(id, [parent])` | hangs an entity on another one, without `parent` detaches |
+| `world.getChildren(id)` | list of direct children |
 | `world.isAlive(id)` | `false` right after `destroy` |
 | `world.add(id, component)` | adds a component and returns it, existing one is reused |
+| `world.remove(id, component)` | removes a component at once, except identity, transform and script |
 | `world.get(id, component)` | component of an entity or `nil` |
 | `world.find(name)` | first entity with this name or `nil` |
 | `world.findByTag(tag)` | list of entities with this tag |
@@ -269,6 +272,28 @@ end
 - The ray sees triggers, and the collider it starts in
 - `mask` picks layers by bits, layer `n` is `1 << n`, all layers by default
 
+### Camera
+
+Works with the main `CameraComponent` of the scene, coordinates are the same as in `input.mousePosition()`.
+
+| Function | What it does |
+|---|---|
+| `camera.ray(x, y)` | returns origin and direction of the ray through a pixel |
+| `camera.project(point)` | returns x and y of a world point, `nil` behind the camera |
+
+Both return `nil` without a camera. What is under the mouse:
+
+```lua
+function onUpdate()
+    local origin, direction = camera.ray(input.mousePosition())
+    local hit = origin and physics.raycast(origin, direction, 100)
+
+    if hit and input.isKeyPressed("MOUSE_LEFT") then
+        world.destroy(hit.entity)
+    end
+end
+```
+
 ### Input
 
 | Function | What it does |
@@ -278,8 +303,12 @@ end
 | `input.mousePosition()` | returns x and y in pixels, same as on [Canvas](#canvas) |
 | `input.mouseDelta()` | returns x and y the mouse moved this frame |
 | `input.mouseScroll()` | wheel turn this frame, up is positive |
+| `input.setCursorLocked(locked)` | `true` hides the cursor and keeps it in the window |
+| `input.isCursorLocked()` | `true` while locked |
 
 Do not check `isKeyPressed` in `onFixedUpdate`, it may skip a frame or run twice in one.
+
+With a locked cursor use `mouseDelta`, position means nothing. The lock is kept on pause and on scene change. In the editor `ESCAPE` frees the cursor until a click on the `Game` panel, `Stop` frees it too.
 
 | Group | Keys |
 |---|---|
@@ -682,6 +711,7 @@ Common errors:
 - `attempt to index a nil value`: missing component or entity
 - `wait works only inside routine`: `wait` without `start`
 - `cannot keep function`: wrong value in `game.set`
+- `TransformComponent cannot be removed`: `world.remove` of a required component
 
 Warnings do not interrupt the script:
 

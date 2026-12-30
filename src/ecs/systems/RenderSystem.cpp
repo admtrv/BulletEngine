@@ -42,28 +42,32 @@ Entity RenderSystem::findCamera(World& world)
     return found;
 }
 
-void RenderSystem::applyCamera(World& world)
+std::optional<BulletRender::scene::StaticCamera> RenderSystem::makeCamera(World& world)
 {
     const Entity entity = findCamera(world);
 
     if (entity == INVALID_ENTITY)
     {
-        m_scene.setActiveCamera(nullptr);
-        return;
+        return std::nullopt;
     }
 
     const CameraComponent& component = *world.get<CameraComponent>(entity);
     const BulletRender::scene::Transform& transform = world.get<TransformComponent>(entity)->transform;
-
     const glm::vec3 position = transform.getPosition();
 
-    m_camera = std::make_shared<BulletRender::scene::StaticCamera>(position, position + transform.getForward(), transform.getUp());
-    m_camera->setProjection(component.projection);
-    m_camera->setFov(component.fov);
-    m_camera->setHeight(component.height);
-    m_camera->setClipPlanes(component.nearPlane, component.farPlane);
+    BulletRender::scene::StaticCamera camera(position, position + transform.getForward(), transform.getUp());
+    camera.setProjection(component.projection);
+    camera.setFov(component.fov);
+    camera.setHeight(component.height);
+    camera.setClipPlanes(component.nearPlane, component.farPlane);
 
-    m_scene.setActiveCamera(m_camera.get());
+    return camera;
+}
+
+void RenderSystem::applyCamera(World& world)
+{
+    m_camera = makeCamera(world);
+    m_scene.setActiveCamera(m_camera ? &*m_camera : nullptr);
 }
 
 void RenderSystem::render(World& world)

@@ -33,9 +33,10 @@ sol::optional<Handle> findComponent(ecs::World& world, ecs::Entity entity, const
 void bindBase(sol::state& lua);
 void bindCanvas(sol::state& lua, CanvasAssets& assets, const app::View& view);
 void bindAssets(sol::state& lua);
-void bindInput(sol::state& lua, const app::View& view);
+void bindInput(sol::state& lua, app::Application& application, const app::View& view);
 void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation);
 void bindWorld(sol::state& lua, ecs::World& world);
+void bindCamera(sol::state& lua, ecs::World& world, const app::View& view);
 void bindScene(sol::state& lua, scene::SceneController& scenes);
 void bindTime(sol::state& lua, app::Clock& clock);
 void bindGame(sol::state& lua, app::Application& application);

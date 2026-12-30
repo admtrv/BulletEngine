@@ -31,9 +31,10 @@ void ScriptSystem::bind(World& world)
     script::bindTypes(m_lua);
     script::bindCanvas(m_lua, m_canvasAssets, m_view);
     script::bindAssets(m_lua);
-    script::bindInput(m_lua, m_view);
+    script::bindInput(m_lua, m_application, m_view);
     script::bindPhysics(m_lua, m_physics);
     script::bindWorld(m_lua, world);
+    script::bindCamera(m_lua, world, m_view);
     script::bindScene(m_lua, m_scenes);
     script::bindTime(m_lua, m_application.getClock());
     script::bindGame(m_lua, m_application);

@@ -330,6 +330,8 @@ void Editor::drawScene()
 
 void Editor::drawGame()
 {
+    m_gameClicked = false;
+
     if (!m_showGame)
     {
         m_gameSize = {0.0f, 0.0f};
@@ -340,6 +342,7 @@ void Editor::drawGame()
     {
         const ImVec2 min = ImGui::GetItemRectMin();
         m_gameOrigin = {min.x, min.y};
+        m_gameClicked = ImGui::IsItemClicked();
     }
 
     ImGui::End();
