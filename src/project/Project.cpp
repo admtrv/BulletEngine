@@ -9,7 +9,7 @@
 #include "files/FileSystem.h"
 #include "files/Package.h"
 #include "project/References.h"
-#include "scene/Serializer.h"
+#include "scene/Archive.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -138,18 +138,7 @@ bool Project::create(const std::string& folder, const Settings& settings)
         return false;
     }
 
-    const fs::path root(folder);
-
-    if (!writeSettings(settings, (root / PROJECT_FILE).generic_string()))
-    {
-        return false;
-    }
-
-    const fs::path scene = root / settings.mainScene;
-    fs::create_directories(scene.parent_path(), error);
-
-    ecs::World world;
-    return scene::save(world, scene.generic_string());
+    return writeSettings(settings, (fs::path(folder) / PROJECT_FILE).generic_string());
 }
 
 bool Project::setSettings(const Settings& settings)

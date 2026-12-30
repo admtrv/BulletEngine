@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 
 namespace BulletEngine {
 namespace interface {
@@ -395,7 +396,16 @@ void Editor::fillNewScene()
 
 void Editor::openMainScene()
 {
-    m_scenes.request(project::Project::instance().getSettings().mainScene);
+    const project::Project& project = project::Project::instance();
+    const std::string& key = project.getSettings().mainScene;
+
+    // new project has no scene yet
+    const bool missing = !key.empty() && !std::filesystem::exists(project.getPath(key));
+
+    if (!missing)
+    {
+        m_scenes.request(key);
+    }
 
     if (!m_scenes.apply())
     {
@@ -403,6 +413,11 @@ void Editor::openMainScene()
     }
 
     m_history.reset(scene::toNode(m_world));
+
+    if (missing)
+    {
+        saveScene(key);
+    }
 }
 
 void Editor::destroyEntity(ecs::Entity entity)
