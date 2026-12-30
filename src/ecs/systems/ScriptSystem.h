@@ -24,6 +24,7 @@ namespace BulletEngine {
 
 // fwd
 namespace scene { class SceneController; }
+namespace app { class Clock; }
 
 namespace ecs {
 namespace systems {
@@ -32,7 +33,7 @@ class PhysicsSystem;
 
 class ScriptSystem {
 public:
-    ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes);
+    ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Clock& clock);
 
     // world
     void observe(World& world);     // onDestroy before components removed
@@ -100,6 +101,7 @@ private:
 
     PhysicsSystem& m_physics;
     scene::SceneController& m_scenes;
+    app::Clock& m_clock;
     script::CanvasAssets m_canvasAssets;
     sol::state m_lua;
     std::unordered_map<Entity, Instance> m_instances;

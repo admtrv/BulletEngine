@@ -26,8 +26,10 @@ void Application::tick(float deltaTime)
 {
     m_frame++;
 
-    const int steps = consumeFixedSteps(deltaTime);
-    const FrameContext context = makeContext(deltaTime);
+    const float gameDeltaTime = m_clock.advance(deltaTime);
+
+    const int steps = consumeFixedSteps(gameDeltaTime);
+    const FrameContext context = makeContext(gameDeltaTime, deltaTime);
 
     m_scheduler.run(Phase::PreUpdate, context);
 
@@ -65,11 +67,12 @@ int Application::consumeFixedSteps(float deltaTime)
     return steps;
 }
 
-FrameContext Application::makeContext(float deltaTime) const
+FrameContext Application::makeContext(float deltaTime, float realDeltaTime) const
 {
     FrameContext context;
     context.world = m_world;
     context.deltaTime = deltaTime;
+    context.realDeltaTime = realDeltaTime;
     context.fixedDeltaTime = m_fixedTimeStep;
     context.alpha = getAlpha();
     context.frame = m_frame;

@@ -49,6 +49,8 @@ private:
     std::shared_ptr<BulletRender::render::SkyBox> m_skybox;
     std::shared_ptr<BulletRender::render::Canvas> m_canvas;
 
+    Application m_application;
+
     ecs::World m_world;
     scene::SceneController m_scenes;
 
@@ -59,7 +61,6 @@ private:
     ecs::systems::ScriptSystem m_scripts;
     ecs::systems::CanvasSystem m_canvasSystem;
 
-    Application m_application;
     bool m_playing = false;
 };
 

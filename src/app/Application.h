@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "app/Clock.h"
 #include "app/Phases.h"
 #include "app/Scheduler.h"
 
@@ -31,6 +32,8 @@ public:
 
     float getAlpha() const;     // 0..1 towards next fixed step
 
+    Clock& getClock() { return m_clock; }
+
     // contents
     Scheduler& getScheduler() { return m_scheduler; }
     const Scheduler& getScheduler() const { return m_scheduler; }
@@ -42,10 +45,12 @@ public:
 
 private:
     int consumeFixedSteps(float deltaTime);
-    FrameContext makeContext(float deltaTime) const;
+    FrameContext makeContext(float deltaTime, float realDeltaTime) const;
 
     Scheduler m_scheduler;
     ecs::World* m_world = nullptr;
+
+    Clock m_clock;
 
     float m_fixedTimeStep = 1.0f / 60.0f;
     int m_maxFixedSteps = 8;

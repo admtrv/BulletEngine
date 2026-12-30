@@ -26,7 +26,7 @@ Runtime::Runtime()
       m_canvas(std::make_shared<BulletRender::render::Canvas>()),
       m_scenes(m_world),
       m_render(m_scene, m_skybox),
-      m_scripts(m_physics, m_scenes),
+      m_scripts(m_physics, m_scenes, m_application.getClock()),
       m_canvasSystem(m_scripts)
 {
     BulletRender::render::Renderer::setDefaultShader(BulletRender::render::ShaderLoader::load(DEFAULT_SHADER));
@@ -71,11 +71,13 @@ void Runtime::setPlaying(bool playing)
 
     if (m_playing)
     {
+        m_application.getClock().reset();
         m_scripts.start(m_world);
         return;
     }
 
     m_scripts.stop();
+    m_application.getClock().reset();   // onDestroy may set scale
 }
 
 void Runtime::schedule()
@@ -91,7 +93,7 @@ void Runtime::schedule()
     }, 0, "input");
 
     scheduler.add(Phase::PreUpdate, [this](const FrameContext& frame) {
-        m_reload.update(*frame.world, frame.deltaTime);
+        m_reload.update(*frame.world, frame.realDeltaTime);
     }, 10, "reload");
 
     // before physics, contact fires once

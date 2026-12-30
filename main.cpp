@@ -99,7 +99,7 @@ int main()
             // cmd+s is not step back
             if (editor.isSceneFocused() && !ImGui::GetIO().KeyCtrl)
             {
-                editor.getCamera().update(frame.deltaTime);
+                editor.getCamera().update(frame.realDeltaTime);
             }
         }, 10, "editor camera");
 

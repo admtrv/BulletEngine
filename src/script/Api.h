@@ -17,6 +17,7 @@ namespace reflect { class Type; }
 namespace script { class EventBus; struct CanvasAssets; struct Handle; }
 namespace ecs { namespace systems { class PhysicsSystem; } }
 namespace scene { class SceneController; }
+namespace app { class Clock; }
 
 namespace script {
 
@@ -32,6 +33,7 @@ void bindInput(sol::state& lua);
 void bindPhysics(sol::state& lua, ecs::systems::PhysicsSystem& simulation);
 void bindWorld(sol::state& lua, ecs::World& world);
 void bindScene(sol::state& lua, scene::SceneController& scenes);
+void bindTime(sol::state& lua, app::Clock& clock);
 
 // own per entity
 void installComponents(sol::environment& environment, ecs::World& world, ecs::Entity entity);

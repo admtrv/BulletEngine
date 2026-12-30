@@ -22,7 +22,8 @@ namespace app {
 struct FrameContext {
     ecs::World* world = nullptr;
 
-    float deltaTime = 0.0f;     // since last frame
+    float deltaTime = 0.0f;         // since last frame
+    float realDeltaTime = 0.0f;     // same without time scale
     float fixedDeltaTime = 0.0f;
     float alpha = 0.0f;             // 0..1 towards next fixed step
     uint64_t frame = 0;

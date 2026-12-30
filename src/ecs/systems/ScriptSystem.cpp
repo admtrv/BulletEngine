@@ -19,8 +19,8 @@ namespace systems {
 
 // machine
 
-ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes)
-    : m_physics(physics), m_scenes(scenes)
+ScriptSystem::ScriptSystem(PhysicsSystem& physics, scene::SceneController& scenes, app::Clock& clock)
+    : m_physics(physics), m_scenes(scenes), m_clock(clock)
 {}
 
 void ScriptSystem::bind(World& world)
@@ -52,6 +52,7 @@ void ScriptSystem::bind(World& world)
     script::bindPhysics(m_lua, m_physics);
     script::bindWorld(m_lua, world);
     script::bindScene(m_lua, m_scenes);
+    script::bindTime(m_lua, m_clock);
 
     m_lua.set_function("print", [](sol::variadic_args args) {
         std::string line;
